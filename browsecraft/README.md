@@ -18,7 +18,7 @@ BrowseCraft began as the single-page **SiteLoader** website viewer and was rebui
 | Data | Two localStorage keys | Versioned keys, one-time migration from the old SiteLoader keys, JSON profile export/import |
 | Keyboard | Ctrl+L, Esc | Ctrl+L/K, Ctrl+T, Ctrl+W, Ctrl+Tab, Alt+←/→, Ctrl+D, Ctrl+H, Ctrl+Shift+O, Ctrl+Shift+B, `?` |
 | Layout | Fixed sidebar | Focus mode, collapsible sidebar, two-row top bar on phones |
-| Offline | None | Service worker caches the app shell only; installable manifest |
+| Offline | None | Service worker caches the app shell cache-first, so repeat visits paint in well under a second; installable manifest |
 | Tests | None | Pure core module covered by `node --test browsecraft/tests/*.test.js` |
 
 ## Files
@@ -28,7 +28,7 @@ BrowseCraft began as the single-page **SiteLoader** website viewer and was rebui
 | `index.html` | The whole app — layout, styles and UI logic (one page, no build step) |
 | `core.mjs` | DOM-free logic: address parsing, bangs, embed heuristics, bookmarks, history, omnibox ranking, profile import/export, legacy migration |
 | `tests/core.test.js` | 19 Node tests over `core.mjs` |
-| `sw.js` | Service worker for the offline shell (same-origin app files only) |
+| `sw.js` | Service worker: cache-first shell (the app plus the two shared suite scripts) with background refresh |
 | `manifest.webmanifest`, `icon.svg` | Installable-app metadata |
 
 ## How the browser part actually works
@@ -41,6 +41,7 @@ Because the frames are ordinary iframes, the browser's own security model applie
 
 - Bookmarks, history, pinned links, open tabs and settings live in this browser's `localStorage` under `browsecraft.v1.*`. Clearing site data removes them.
 - A one-time migration copies the old `slt-bookmarks` / `slt-history` keys if the new keys are absent, so upgrading from SiteLoader keeps your data.
+- Repeat visits are served from the cache first and refreshed in the background, so the app paints before the network answers. Pinned and recently bookmarked origins are preconnected during idle time so the first page you open skips DNS and the TLS handshake.
 - Nothing is sent anywhere by BrowseCraft itself. The only network traffic is the pages you choose to open, their own favicon requests, and the service worker fetching this app's files.
 - Profile export is a local JSON download; profile import validates the format, accepts only `http:`/`https:` URLs and drops everything else.
 - The page loads the shared [inspector](../inspector/inspector.js) and [chat widget](../assistant/widget.js) (`data-craft="browsecraft"`), like every other app in this suite.
