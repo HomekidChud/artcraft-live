@@ -421,7 +421,11 @@ export function rankOmnibox(input) {
     type: 'search',
     title: 'Search ' + SEARCH_ENGINES[searchEngine].label + ' for “' + searchQuery + '”',
     url: toSearchUrl(searchQuery, searchEngine),
-    subtitle: 'Search · ' + (parsed.viaBang ? '!' + parsed.viaBang + ' override' : SEARCH_ENGINES[searchEngine].label),
+    subtitle: 'Search · ' + (parsed.viaBang ? '!' + parsed.viaBang + ' override' : SEARCH_ENGINES[searchEngine].label)
+      + (SEARCH_ENGINES[searchEngine].framable ? '' : ' · opens in a new tab'),
+    engine: searchEngine,
+    query: searchQuery,
+    viaBang: Boolean(parsed.viaBang),
   });
 
   const seen = new Set();

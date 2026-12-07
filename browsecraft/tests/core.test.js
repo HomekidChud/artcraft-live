@@ -167,6 +167,22 @@ test('omnibox ranks a direct address above search and dedupes rows', () => {
   assert.equal(rows[rows.length - 1].type, 'search');
 });
 
+test('omnibox search row carries the engine and query so clicks can re-run them', () => {
+  const rows = rankOmnibox({ query: '!g quokka facts', engine: 'bing' });
+  const search = rows[rows.length - 1];
+  assert.equal(search.type, 'search');
+  assert.equal(search.engine, 'google');
+  assert.equal(search.query, 'quokka facts');
+  assert.equal(search.viaBang, true);
+  assert.match(search.subtitle, /opens in a new tab/);
+
+  const plain = rankOmnibox({ query: 'quokka facts', engine: 'bing' }).pop();
+  assert.equal(plain.engine, 'bing');
+  assert.equal(plain.query, 'quokka facts');
+  assert.equal(plain.viaBang, false);
+  assert.ok(!plain.subtitle.includes('opens in a new tab'));
+});
+
 test('omnibox search row honours a bang instead of searching the literal text', () => {
   const rows = rankOmnibox({ query: '!w Ada Lovelace', engine: 'google' });
   const search = rows[rows.length - 1];
