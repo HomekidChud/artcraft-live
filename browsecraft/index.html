@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#0b0d12">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="modulepreload" href="./core.mjs">
   <style>
     :root {
       color-scheme: dark;
@@ -164,6 +165,14 @@
 
     .viewer { flex: 1; min-width: 0; min-height: 0; position: relative; background: var(--bg); }
     .frames { position: absolute; inset: 0; }
+    .frame-veil { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 3; opacity: 0; }
+    .frame-veil:not([hidden]) { animation: veil-in .16s ease .12s forwards; }
+    @keyframes veil-in { to { opacity: 1; } }
+    .frame-veil[hidden] { display: none; }
+    .veil-card { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); box-shadow: var(--shadow); color: var(--muted); font-size: 12px; }
+    .veil-spinner { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .veil-spinner { animation-duration: 2.4s; } }
     .frames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; display: none; }
     .frames iframe[data-visible="true"] { display: block; }
 
@@ -415,6 +424,12 @@
   </div>
 
       <div class="frames" id="frames"></div>
+      <div class="frame-veil" id="frameVeil" hidden aria-hidden="true">
+        <div class="veil-card">
+          <span class="veil-spinner"></span>
+          <span class="veil-text" id="veilText">Connecting…</span>
+        </div>
+      </div>
 
       <section class="start-view" id="startView" aria-label="Start page">
         <div class="start-inner">
@@ -700,8 +715,16 @@ function activeTab() {
   return state.tabs.find((t) => t.id === state.activeId) || null;
 }
 
-function setLoading(active) {
+function setLoading(active, label) {
   $('loadingBar').dataset.active = active ? 'true' : 'false';
+  const veil = $('frameVeil');
+  if (!veil) return;
+  if (active) {
+    $('veilText').textContent = label || 'Connecting…';
+    veil.hidden = false;
+  } else {
+    veil.hidden = true;
+  }
 }
 
 function faviconNode(url, className) {
@@ -889,11 +912,11 @@ function loadUrl(url, tab = activeTab(), options = {}) {
   setView('page', { keepTab: true });
   renderTabs();
   syncToolbar();
-  setLoading(true);
+  setLoading(true, 'Connecting to ' + hostOf(usable) + '…');
   clearTimeout(loadTimer);
   loadTimer = setTimeout(() => {
     if (tab.loading) {
-      setLoading(false);
+      $('veilText').textContent = 'Still waiting for ' + hostOf(usable) + ' — it may be slow, or refusing to be embedded';
       setStatus('Still loading · ' + hostOf(usable) + ' — heavy pages take a while', 'busy');
     }
   }, 20000);
@@ -945,7 +968,7 @@ function setView(name, options = {}) {
     tab.pending = false;
     tab.loading = true;
     frame.src = tab.url;
-    setLoading(true);
+    setLoading(true, 'Restoring ' + hostOf(tab.url) + '…');
   }
   syncBlockedCard(tab);
   $('startView').style.display = name === 'start' ? 'block' : 'none';
@@ -1389,7 +1412,10 @@ function wireEvents() {
   $('engine').addEventListener('change', (event) => {
     settings.engine = event.target.value;
     saveSettings();
-    buildEngineSelects();
+    if ('requestIdleCallback' in window) requestIdleCallback(warmLikelyTargets, { timeout: 2500 });
+else setTimeout(warmLikelyTargets, 1200);
+
+buildEngineSelects();
     setStatus('Default search engine: ' + SEARCH_ENGINES[settings.engine].label);
     $('address').focus();
   });
@@ -1400,7 +1426,7 @@ function wireEvents() {
     const tab = activeTab();
     if (!tab || !tab.url) { setStatus('Nothing to reload'); return; }
     if (tab.frame) tab.frame.src = tab.url;
-    setLoading(true);
+    setLoading(true, 'Reloading ' + hostOf(tab.url) + '…');
     setStatus('Reloading ' + hostOf(tab.url) + '…', 'busy');
   });
 
@@ -1531,7 +1557,10 @@ function wireEvents() {
   $('engineSetting').addEventListener('change', (event) => {
     settings.engine = event.target.value;
     saveSettings();
-    buildEngineSelects();
+    if ('requestIdleCallback' in window) requestIdleCallback(warmLikelyTargets, { timeout: 2500 });
+else setTimeout(warmLikelyTargets, 1200);
+
+buildEngineSelects();
     setStatus('Default search engine: ' + SEARCH_ENGINES[settings.engine].label);
   });
 
@@ -1682,6 +1711,31 @@ function wireEvents() {
   window.addEventListener('beforeunload', persistTabs);
 }
 
+/* Warm the connections for the links a visitor is most likely to open next,
+   so the first frame navigation skips DNS and the TLS handshake. */
+function warmLikelyTargets() {
+  const urls = [...pins.map((pin) => pin.url), ...bookmarks.slice(0, 4).map((item) => item.url)];
+  const origins = new Set();
+  for (const raw of urls) {
+    try {
+      const origin = new URL(raw).origin;
+      if (origin !== location.origin) origins.add(origin);
+    } catch { /* ignore unparsable entries */ }
+  }
+  const fragment = document.createDocumentFragment();
+  [...origins].slice(0, 6).forEach((origin) => {
+    const preconnect = document.createElement('link');
+    preconnect.rel = 'preconnect';
+    preconnect.href = origin;
+    preconnect.crossOrigin = 'anonymous';
+    const dns = document.createElement('link');
+    dns.rel = 'dns-prefetch';
+    dns.href = origin;
+    fragment.append(preconnect, dns);
+  });
+  document.head.append(fragment);
+}
+
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
@@ -1691,6 +1745,9 @@ function registerServiceWorker() {
 }
 
 /* ---------------- start ---------------- */
+if ('requestIdleCallback' in window) requestIdleCallback(warmLikelyTargets, { timeout: 2500 });
+else setTimeout(warmLikelyTargets, 1200);
+
 buildEngineSelects();
 applyTheme();
 wireEvents();
