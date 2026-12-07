@@ -7,38 +7,84 @@
    import/export can be verified in Node.
    ============================================================ */
 
+/* `framable` records whether the engine's results page can legally render in an
+   iframe. Google, DuckDuckGo, YouTube and GitHub all send X-Frame-Options or a
+   CSP frame-ancestors rule, so a page cannot embed them no matter what it does. */
 export const SEARCH_ENGINES = {
-  google: {
-    id: 'google',
-    label: 'Google',
-    build: (q) => 'https://www.google.com/search?q=' + encodeURIComponent(q),
-  },
-  duckduckgo: {
-    id: 'duckduckgo',
-    label: 'DuckDuckGo',
-    build: (q) => 'https://duckduckgo.com/?q=' + encodeURIComponent(q),
-  },
   bing: {
     id: 'bing',
     label: 'Bing',
+    framable: true,
     build: (q) => 'https://www.bing.com/search?q=' + encodeURIComponent(q),
   },
   wikipedia: {
     id: 'wikipedia',
     label: 'Wikipedia',
+    framable: true,
     build: (q) => 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(q),
+  },
+  google: {
+    id: 'google',
+    label: 'Google',
+    framable: false,
+    build: (q) => 'https://www.google.com/search?q=' + encodeURIComponent(q),
+  },
+  duckduckgo: {
+    id: 'duckduckgo',
+    label: 'DuckDuckGo',
+    framable: false,
+    build: (q) => 'https://duckduckgo.com/?q=' + encodeURIComponent(q),
   },
   youtube: {
     id: 'youtube',
     label: 'YouTube',
+    framable: false,
     build: (q) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q),
   },
   github: {
     id: 'github',
     label: 'GitHub',
+    framable: false,
     build: (q) => 'https://github.com/search?type=repositories&q=' + encodeURIComponent(q),
   },
 };
+
+export const DEFAULT_ENGINE = 'bing';
+
+/* Engines whose results page really does load inside a frame. */
+export function inAppEngines() {
+  return Object.values(SEARCH_ENGINES).filter((engine) => engine.framable);
+}
+
+/* Read the query back out of a search URL, so a blocked engine's search can be
+   re-run somewhere that works. Returns '' when the URL is not a search. */
+export function searchQueryFrom(url) {
+  let parsed;
+  try {
+    parsed = new URL(String(url));
+  } catch {
+    return '';
+  }
+  const host = parsed.hostname.replace(/^www\./, '');
+  const q = parsed.searchParams.get('q') || parsed.searchParams.get('query') || parsed.searchParams.get('search_query') || parsed.searchParams.get('search') || '';
+  if (!q) return '';
+  const searchHosts = ['google.com', 'google.co.uk', 'bing.com', 'duckduckgo.com', 'search.brave.com', 'startpage.com', 'ecosia.org', 'search.yahoo.com', 'mojeek.com', 'wikipedia.org'];
+  const isSearchPath = /^\/(search|web|results)\b/.test(parsed.pathname) || host === 'duckduckgo.com';
+  if (!searchHosts.includes(host) && !isSearchPath) return '';
+  return q;
+}
+
+/* When a search lands on an engine that refuses framing, the same query can run
+   on an engine that does. Returns '' when there is nothing to rescue. */
+export function rescueSearchUrl(url, engineId = DEFAULT_ENGINE) {
+  const query = searchQueryFrom(url);
+  if (!query) return '';
+  const target = SEARCH_ENGINES[engineId] || SEARCH_ENGINES[DEFAULT_ENGINE];
+  if (!target || !target.framable) return '';
+  const current = hostOf(url).toLowerCase();
+  if (current === hostOf(target.build(query)).toLowerCase()) return '';
+  return target.build(query);
+}
 
 export const BANGS = {
   g: 'google',
@@ -55,8 +101,8 @@ export const BANGS = {
   github: 'github',
 };
 
-export function toSearchUrl(query, engineId = 'google') {
-  const engine = SEARCH_ENGINES[engineId] || SEARCH_ENGINES.google;
+export function toSearchUrl(query, engineId = DEFAULT_ENGINE) {
+  const engine = SEARCH_ENGINES[engineId] || SEARCH_ENGINES[DEFAULT_ENGINE];
   return engine.build(String(query));
 }
 
@@ -84,7 +130,7 @@ export function toUsableUrl(raw) {
  * kinds: empty | url | search | invalid
  */
 export function parseQuery(raw, options = {}) {
-  const engine = options.engine && SEARCH_ENGINES[options.engine] ? options.engine : 'google';
+  const engine = options.engine && SEARCH_ENGINES[options.engine] ? options.engine : DEFAULT_ENGINE;
   const value = typeof raw === 'string' ? raw.trim() : '';
   if (!value) return { kind: 'empty' };
 
@@ -194,7 +240,6 @@ const BLOCKED_SUFFIXES = [
   ['medium.com', 'Medium'],
   ['quora.com', 'Quora'],
   ['duckduckgo.com', 'DuckDuckGo'],
-  ['bing.com', 'Bing'],
   ['search.brave.com', 'Brave Search'],
   ['startpage.com', 'Startpage'],
   ['ecosia.org', 'Ecosia'],
@@ -202,7 +247,7 @@ const BLOCKED_SUFFIXES = [
   ['mojeek.com', 'Mojeek'],
 ];
 
-const SEARCH_HOSTS = ['google.com', 'duckduckgo.com', 'bing.com', 'search.brave.com', 'startpage.com', 'ecosia.org', 'search.yahoo.com', 'mojeek.com'];
+const SEARCH_HOSTS = ['google.com', 'duckduckgo.com', 'search.brave.com', 'startpage.com', 'ecosia.org', 'search.yahoo.com', 'mojeek.com'];
 
 export function isLikelyBlocked(url) {
   const host = hostOf(url).toLowerCase();
@@ -334,7 +379,7 @@ export function formatRelativeTime(ts, now = Date.now()) {
    ------------------------------------------------------------ */
 export function rankOmnibox(input) {
   const query = String(input.query || '').trim();
-  const engine = SEARCH_ENGINES[input.engine] ? input.engine : 'google';
+  const engine = SEARCH_ENGINES[input.engine] ? input.engine : DEFAULT_ENGINE;
   const limit = Number.isFinite(input.limit) ? input.limit : 8;
   const bookmarks = Array.isArray(input.bookmarks) ? input.bookmarks : [];
   const history = Array.isArray(input.history) ? input.history : [];

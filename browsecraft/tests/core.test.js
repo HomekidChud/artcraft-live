@@ -10,6 +10,10 @@ import {
   displayUrl,
   titleFromUrl,
   isLikelyBlocked,
+  SEARCH_ENGINES,
+  DEFAULT_ENGINE,
+  searchQueryFrom,
+  rescueSearchUrl,
   normalizeBookmark,
   upsertBookmark,
   removeBookmark,
@@ -232,4 +236,24 @@ test('search engines are flagged with results-page wording, embeddable sites are
   assert.match(ddg.reason, /results page/);
   assert.equal(isLikelyBlocked('https://en.wikipedia.org/wiki/Wales').blocked, false);
   assert.equal(isLikelyBlocked('https://example.com/notes').blocked, false);
+});
+
+test('search queries are recoverable from blocked engines and re-run on a framable one', () => {
+  assert.equal(searchQueryFrom('https://www.google.com/search?q=red+panda'), 'red panda');
+  assert.equal(searchQueryFrom('https://duckduckgo.com/?q=red+panda'), 'red panda');
+  assert.equal(searchQueryFrom('https://www.youtube.com/results?search_query=lo-fi'), 'lo-fi');
+  assert.equal(searchQueryFrom('https://example.com/notes'), '');
+  assert.equal(rescueSearchUrl('https://www.google.com/search?q=red+panda'), 'https://www.bing.com/search?q=red%20panda');
+  assert.equal(rescueSearchUrl('https://www.bing.com/search?q=red+panda'), '');
+  assert.equal(rescueSearchUrl('https://example.com/'), '');
+});
+
+test('engines that refuse framing are marked, and Bing is not treated as blocked', () => {
+  assert.equal(SEARCH_ENGINES.google.framable, false);
+  assert.equal(SEARCH_ENGINES.duckduckgo.framable, false);
+  assert.equal(SEARCH_ENGINES.bing.framable, true);
+  assert.equal(SEARCH_ENGINES.wikipedia.framable, true);
+  assert.equal(isLikelyBlocked(SEARCH_ENGINES.bing.build('chromebook')).blocked, false);
+  assert.equal(isLikelyBlocked(SEARCH_ENGINES.google.build('chromebook')).blocked, true);
+  assert.equal(DEFAULT_ENGINE, 'bing');
 });
