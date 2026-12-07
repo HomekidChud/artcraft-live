@@ -1,0 +1,25 @@
+name: BrowseCraft tests
+on:
+  pull_request:
+    paths:
+      - 'browsecraft/**'
+      - 'package.json'
+      - '.github/workflows/browsecraft-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'browsecraft/**'
+      - 'package.json'
+      - '.github/workflows/browsecraft-tests.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check browsecraft/core.mjs && node --check browsecraft/sw.js
+      - run: npm run test:browsecraft
