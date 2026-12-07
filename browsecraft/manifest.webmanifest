@@ -1,0 +1,19 @@
+{
+  "name": "BrowseCraft — Web Workspace",
+  "short_name": "BrowseCraft",
+  "description": "A browser workspace that runs entirely in your browser: tabs, an omnibox with search bangs, bookmarks, history and a local profile.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ]
+}

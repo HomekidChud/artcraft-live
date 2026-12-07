@@ -1,0 +1,1712 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>BrowseCraft — Web Workspace</title>
+  <meta name="description" content="BrowseCraft is a browser workspace that runs entirely in your browser: tabs, an omnibox with search bangs, bookmarks, history and a local profile — no account, no server.">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --panel: #11151d;
+      --panel-2: #171c27;
+      --panel-3: #202737;
+      --line: rgba(255,255,255,.09);
+      --line-strong: #293143;
+      --text: #eef2fb;
+      --muted: #929caf;
+      --muted-2: #6f7b90;
+      --accent: #8c7bff;
+      --accent-2: #6a59ec;
+      --accent-soft: #8c7bff20;
+      --good: #54d6a0;
+      --warn: #e8c46d;
+      --danger: #ff7a7a;
+      --logo-a: #a397ff;
+      --logo-b: #6751e9;
+      --shadow: 0 18px 60px rgba(0,0,0,.32);
+      --radius: 11px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #eef1f7;
+      --panel: #f7f8fc;
+      --panel-2: #ffffff;
+      --panel-3: #e7ebf4;
+      --line: rgba(16,20,32,.10);
+      --line-strong: #cdd5e4;
+      --text: #131722;
+      --muted: #5b6577;
+      --muted-2: #74809a;
+      --accent: #5b46e0;
+      --accent-2: #4f3ad6;
+      --accent-soft: #5b46e01a;
+      --good: #16895c;
+      --warn: #9a6b00;
+      --danger: #c0392b;
+      --shadow: 0 14px 40px rgba(20,28,48,.14);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--text); overflow: hidden; }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+    .app { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; position: relative; }
+
+    /* ---------- top bar ---------- */
+    .topbar { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 20; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 170px; font-weight: 750; letter-spacing: -.45px; }
+    .logo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(145deg, var(--logo-a), var(--logo-b)); box-shadow: 0 5px 18px #7561ff44; flex: 0 0 auto; }
+    .logo svg { width: 19px; height: 19px; }
+    .brand-copy { line-height: 1.1; }
+    .brand small { display: block; color: var(--muted-2); font-size: 9.5px; font-weight: 650; letter-spacing: .9px; margin-top: 3px; }
+    .toolbar { display: flex; align-items: center; gap: 3px; }
+    .icon-btn { border: 1px solid transparent; background: transparent; border-radius: 9px; height: 36px; min-width: 36px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); transition: background .15s, color .15s, border-color .15s; }
+    .icon-btn:hover { background: var(--panel-3); color: var(--text); border-color: var(--line); }
+    .icon-btn:disabled { opacity: .3; cursor: default; background: transparent; }
+    .icon-btn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+    #starBtn[aria-pressed="true"] svg { fill: currentColor; }
+    .icon-btn svg { width: 17px; height: 17px; }
+
+    .omni { flex: 1; min-width: 90px; position: relative; }
+    .address-wrap { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 11px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line-strong); transition: border-color .15s, box-shadow .15s; }
+    .address-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .secure-icon { display: flex; color: var(--muted-2); }
+    .secure-icon svg { width: 15px; height: 15px; }
+    .secure-icon.https { color: var(--good); }
+    .secure-icon.http { color: var(--warn); }
+    #address { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 13px; }
+    #address::placeholder { color: var(--muted-2); }
+    .engine-pick { height: 27px; max-width: 92px; padding: 0 4px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--muted); font-size: 10.5px; }
+    .engine-pick:hover { color: var(--text); }
+    .go-btn { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--accent-2); color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; }
+    .go-btn:hover { background: var(--accent); }
+
+    .omni-pop { position: absolute; top: calc(100% + 7px); left: 0; right: 0; z-index: 60; max-height: min(420px, 62vh); overflow-y: auto; padding: 6px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel-2); box-shadow: var(--shadow); }
+    .omni-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 9px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+    .omni-row:hover, .omni-row[aria-selected="true"] { background: var(--accent-soft); }
+    .omni-glyph { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--panel-3); color: var(--muted); flex: 0 0 auto; }
+    .omni-glyph svg { width: 13px; height: 13px; }
+    .omni-row[aria-selected="true"] .omni-glyph { background: var(--accent); color: #fff; }
+    .omni-main { min-width: 0; flex: 1; }
+    .omni-title { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .omni-sub { color: var(--muted-2); font-size: 10px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .omni-empty { padding: 14px 12px; color: var(--muted-2); font-size: 11.5px; text-align: center; }
+
+    .top-actions { display: flex; align-items: center; gap: 2px; }
+
+    /* ---------- loading line ---------- */
+    .loading-bar { height: 2px; background: transparent; overflow: hidden; }
+    .loading-bar span { display: block; width: 34%; height: 100%; background: linear-gradient(90deg, transparent, var(--accent), transparent); transform: translateX(-100%); }
+    .loading-bar[data-active="true"] span { animation: sweep 1.15s linear infinite; }
+    @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+
+    /* ---------- tabs ---------- */
+    .tabstrip { display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 12px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+    .tabs { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; flex: 0 1 auto; min-width: 0; }
+    .tab { display: inline-flex; align-items: center; gap: 7px; height: 30px; min-width: 0; max-width: 208px; padding: 0 6px 0 9px; border: 1px solid transparent; border-radius: 8px; background: var(--panel-3); color: var(--muted); font-size: 11.5px; flex: 0 0 auto; }
+    .tab[aria-selected="true"] { background: var(--panel); border-color: var(--line-strong); color: var(--text); box-shadow: 0 1px 0 rgba(0,0,0,.06); }
+    .tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: transparent; border: 0; padding: 0; font-size: 11.5px; text-align: left; min-width: 0; }
+    .tab-fav { width: 13px; height: 13px; flex: 0 0 auto; border-radius: 3px; }
+    .tab-fav[data-fallback="true"] { display: none; }
+    .tab-fallback { display: none; width: 15px; height: 15px; place-items: center; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 8.5px; font-weight: 800; flex: 0 0 auto; text-transform: uppercase; }
+    .tab-fav[data-fallback="true"] + .tab-fallback { display: grid; }
+    .tab-close { display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 5px; background: transparent; color: var(--muted-2); flex: 0 0 auto; }
+    .tab-close:hover { background: var(--line); color: var(--text); }
+    .tab-close svg { width: 10px; height: 10px; }
+    .new-tab { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; flex: 0 0 auto; }
+    .new-tab:hover { background: var(--panel-3); color: var(--text); }
+    .tab-hint { color: var(--muted-2); font-size: 10px; white-space: nowrap; margin-left: auto; }
+
+    /* ---------- embed-blocked card ---------- */
+    .blocked-card { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 30px 22px; background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--accent) 12%, var(--bg)) 0%, var(--bg) 62%); overflow-y: auto; }
+    .blocked-card[hidden] { display: none; }
+    .blocked-inner { width: min(460px, 100%); text-align: center; }
+    .blocked-icon { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; margin: 0 auto 16px; background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+    .blocked-icon svg { width: 25px; height: 25px; }
+    .blocked-inner h3 { margin: 0 0 8px; font-size: 19px; letter-spacing: -.4px; }
+    .blocked-inner p { margin: 0 auto 18px; max-width: 400px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .blocked-inner code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; background: var(--panel-3); padding: 1px 4px; border-radius: 4px; }
+    .blocked-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .blocked-host { color: var(--muted-2); font-size: 10.5px; margin-top: 14px; word-break: break-all; }
+
+    /* ---------- workspace ---------- */
+    .workspace { display: flex; flex: 1; min-height: 0; }
+    .sidebar { width: 226px; flex: 0 0 226px; padding: 14px 10px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
+    .side-label { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px 7px; color: var(--muted-2); text-transform: uppercase; font-size: 9px; font-weight: 800; letter-spacing: 1.1px; }
+    .side-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 35px; padding: 0 9px; margin: 1px 0; color: var(--muted); background: transparent; border: 0; border-radius: 8px; text-align: left; font-size: 12px; }
+    .side-item:hover { color: var(--text); background: var(--panel-3); }
+    .side-item[aria-current="page"] { color: var(--text); background: var(--accent-soft); }
+    .side-item svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted-2); }
+    .side-item[aria-current="page"] svg { color: var(--accent); }
+    .side-item .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .side-item .count { color: var(--muted-2); font-size: 9.5px; }
+    .side-separator { height: 1px; background: var(--line); margin: 10px 6px; }
+    .pin-row { display: flex; align-items: center; }
+    .pin-row .side-item { flex: 1; min-width: 0; width: auto; }
+    .pin-row .remove { width: 20px; height: 20px; border: 0; border-radius: 5px; background: transparent; color: var(--muted-2); font-size: 12px; line-height: 1; opacity: 0; }
+    .pin-row:hover .remove, .pin-row:focus-within .remove { opacity: 1; }
+    .pin-row .remove:hover { background: var(--line); color: var(--danger); }
+    .pin-row .fav { width: 15px; height: 15px; padding: 1px; border-radius: 4px; background: rgba(255,255,255,.9); flex: 0 0 auto; }
+    .pin-row .fav[data-fallback="true"] { visibility: hidden; }
+    .side-add { width: 100%; min-height: 30px; border: 1px dashed var(--line-strong); border-radius: 8px; background: transparent; color: var(--muted-2); font-size: 11px; margin-top: 4px; }
+    .side-add:hover { color: var(--text); border-color: var(--accent); }
+    .side-note { padding: 10px 9px 2px; color: var(--muted-2); font-size: 10px; line-height: 1.55; }
+
+    .viewer { flex: 1; min-width: 0; min-height: 0; position: relative; background: var(--bg); }
+    .frames { position: absolute; inset: 0; }
+    .frames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; display: none; }
+    .frames iframe[data-visible="true"] { display: block; }
+
+    /* ---------- start page ---------- */
+    .start-view { position: absolute; inset: 0; overflow-y: auto; display: block; padding: 44px 22px 32px; background: radial-gradient(ellipse at 50% 22%, color-mix(in srgb, var(--accent) 20%, var(--bg)) 0%, var(--bg) 58%, var(--bg) 100%); }
+    .start-inner { width: min(760px, 100%); margin: 0 auto; }
+    .start-mark { width: 54px; height: 54px; border-radius: 17px; display: grid; place-items: center; margin: 0 auto 18px; background: linear-gradient(145deg, var(--logo-a), var(--logo-b)); box-shadow: 0 12px 34px #7561ff40; }
+    .start-mark svg { width: 27px; height: 27px; }
+    .start-head { text-align: center; }
+    .start-head h1 { margin: 0; font-size: clamp(26px, 4.4vw, 40px); letter-spacing: -1.4px; line-height: 1.08; }
+    .start-head p { margin: 11px auto 24px; max-width: 520px; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+    .start-search { display: flex; gap: 7px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 13px; background: var(--panel-2); box-shadow: var(--shadow); }
+    .start-search input { flex: 1; min-width: 0; padding: 0 10px; border: 0; outline: 0; background: transparent; font-size: 13px; }
+    .start-search input::placeholder { color: var(--muted-2); }
+    .start-search button { min-width: 78px; height: 38px; border: 0; border-radius: 9px; background: var(--accent-2); color: #fff; font-weight: 700; font-size: 12px; }
+    .start-search button:hover { background: var(--accent); }
+    .start-hint { margin: 9px 2px 0; color: var(--muted-2); font-size: 10.5px; }
+    .start-hint kbd, .shortcut-table kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--panel-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; color: var(--muted); }
+    .quick-label { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 0 9px; color: var(--muted-2); font-size: 9px; letter-spacing: 1px; font-weight: 800; text-transform: uppercase; }
+    .quick-label span { letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 10px; }
+    .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+    .quick { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--panel-2) 80%, transparent); color: var(--text); text-align: left; font-size: 11.5px; }
+    .quick:hover { border-color: var(--accent); background: var(--panel-3); }
+    .quick .q-fav { width: 16px; height: 16px; border-radius: 4px; flex: 0 0 auto; }
+    .quick .q-letter { display: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 800; flex: 0 0 auto; }
+    .quick .q-fav[data-fallback="true"] + .q-letter { display: grid; }
+    .quick span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .notice { display: flex; align-items: flex-start; gap: 10px; margin-top: 26px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--warn) 7%, transparent); color: var(--muted); font-size: 10.5px; line-height: 1.6; }
+    .notice svg { width: 15px; height: 15px; color: var(--warn); flex: 0 0 auto; margin-top: 1px; }
+    .notice strong { color: var(--text); font-weight: 650; }
+    .notice code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; background: var(--panel-3); padding: 1px 4px; border-radius: 4px; }
+
+    /* ---------- panels ---------- */
+    .panel-view { position: absolute; inset: 0; display: none; overflow-y: auto; padding: 26px 24px 40px; background: var(--bg); }
+    .panel-inner { width: min(900px, 100%); margin: 0 auto; }
+    .panel-view h2 { margin: 0 0 5px; font-size: 21px; letter-spacing: -.5px; }
+    .panel-sub { color: var(--muted); font-size: 11.5px; line-height: 1.6; margin-bottom: 18px; max-width: 640px; }
+    .panel-toolbar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-bottom: 12px; }
+    .field { flex: 1; min-width: 150px; height: 33px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-2); font-size: 12px; outline: 0; }
+    .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .btn { height: 33px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel-2); color: var(--text); font-size: 11.5px; white-space: nowrap; }
+    .btn:hover { background: var(--panel-3); }
+    .btn.primary { background: var(--accent-2); border-color: transparent; color: #fff; font-weight: 650; }
+    .btn.primary:hover { background: var(--accent); }
+    .btn.danger { color: var(--danger); }
+    .empty { padding: 22px; text-align: center; color: var(--muted-2); border: 1px dashed var(--line-strong); border-radius: 11px; font-size: 11.5px; line-height: 1.6; }
+    .list-row { display: flex; align-items: center; gap: 11px; min-height: 52px; padding: 8px 10px; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+    .list-row:hover { border-color: var(--line-strong); }
+    .row-fav { width: 17px; height: 17px; border-radius: 4px; flex: 0 0 auto; }
+    .row-fav[data-fallback="true"] { visibility: hidden; }
+    .row-main { flex: 1; min-width: 0; }
+    .row-title { display: block; width: 100%; border: 0; background: transparent; padding: 0; color: var(--text); font-size: 12.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-title:hover { color: var(--accent); }
+    .row-url { color: var(--muted-2); font-size: 10px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-actions { display: flex; gap: 5px; flex: 0 0 auto; }
+    .icon-mini { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--muted); }
+    .icon-mini:hover { background: var(--panel-3); color: var(--text); }
+    .icon-mini.danger:hover { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+    .icon-mini svg { width: 12px; height: 12px; }
+    .edit-input { width: 100%; height: 26px; padding: 0 6px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); font-size: 12px; outline: 0; }
+    .group-label { margin: 18px 0 4px; color: var(--muted-2); font-size: 9.5px; font-weight: 800; letter-spacing: .9px; text-transform: uppercase; }
+
+    /* ---------- settings ---------- */
+    .settings-group { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 4px 14px; margin-bottom: 14px; }
+    .setting { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .setting:last-child { border-bottom: 0; }
+    .setting-text { flex: 1; min-width: 0; }
+    .setting-text strong { display: block; font-size: 12.5px; font-weight: 600; }
+    .setting-text span { display: block; color: var(--muted-2); font-size: 10.5px; line-height: 1.5; margin-top: 2px; }
+    .segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; flex: 0 0 auto; }
+    .segmented button { height: 29px; padding: 0 10px; border: 0; border-right: 1px solid var(--line-strong); background: transparent; color: var(--muted); font-size: 11px; }
+    .segmented button:last-child { border-right: 0; }
+    .segmented button[aria-pressed="true"] { background: var(--accent-2); color: #fff; }
+    .switch { position: relative; width: 38px; height: 21px; flex: 0 0 auto; }
+    .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--panel-3); border: 1px solid var(--line-strong); transition: background .15s; pointer-events: none; }
+    .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+    .switch input:checked + span { background: var(--accent-2); border-color: transparent; }
+    .switch input:checked + span::after { transform: translateX(17px); background: #fff; }
+    .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .danger-zone .btn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+    .about { color: var(--muted); font-size: 10.5px; line-height: 1.65; }
+    .about code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; background: var(--panel-3); padding: 1px 4px; border-radius: 4px; }
+
+    /* ---------- status ---------- */
+    .statusbar { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--line); color: var(--muted-2); font-size: 9.5px; }
+    .status-light { width: 6px; height: 6px; border-radius: 50%; background: var(--good); flex: 0 0 auto; }
+    .status-light[data-state="busy"] { background: var(--warn); }
+    .status-light[data-state="blocked"] { background: var(--danger); }
+    #statusText { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .status-right { margin-left: auto; letter-spacing: .8px; white-space: nowrap; }
+
+    /* ---------- dialog ---------- */
+    dialog { width: min(520px, calc(100vw - 32px)); padding: 22px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--panel-2); color: var(--text); box-shadow: var(--shadow); }
+    dialog::backdrop { background: rgba(4,6,12,.62); backdrop-filter: blur(2px); }
+    dialog h2 { margin: 0 0 4px; font-size: 17px; }
+    dialog p { margin: 0 0 14px; color: var(--muted); font-size: 11.5px; }
+    .shortcut-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .shortcut-table td { padding: 6px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+    .shortcut-table td:last-child { text-align: right; white-space: nowrap; }
+    .shortcut-table tr:last-child td { border-bottom: 0; }
+    .dialog-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+    /* ---------- focus mode ---------- */
+    body[data-focus="true"] .sidebar { display: none; }
+    body[data-focus="true"] .tab-hint { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+    }
+    @media (max-width: 860px) {
+      .brand { min-width: auto; }
+      .brand-copy { display: none; }
+      .tab-hint { display: none; }
+      .address-wrap .engine-pick { display: none; }
+      .top-actions .optional { display: none; }
+    }
+    @media (max-width: 700px) {
+      .topbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; min-height: 0; align-content: center; }
+      .brand { order: 1; }
+      .toolbar { order: 2; gap: 0; }
+      .top-actions { order: 3; margin-left: auto; }
+      .omni { order: 4; flex: 1 0 100%; }
+      .address-wrap { height: 38px; }
+      .sidebar { width: 54px; flex-basis: 54px; padding: 10px 5px; }
+      .side-label, .side-item .label, .side-item .count, .side-note, .side-separator, .side-add, .pin-row .remove { display: none; }
+      .side-item { justify-content: center; padding: 0; }
+      .pin-row { justify-content: center; }
+      .start-view { padding: 28px 14px 24px; }
+      .panel-view { padding: 20px 13px 30px; }
+      .row-actions .icon-mini.optional { display: none; }
+      .status-right { display: none; }
+    }
+    @media (max-width: 430px) {
+      .go-btn { display: none; }
+      .icon-btn { min-width: 32px; }
+      .quick-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand" aria-label="BrowseCraft">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21"/><path d="M11 4.6a6.4 6.4 0 0 1 0 12.8M4.6 11h12.8"/></svg>
+      </div>
+      <div class="brand-copy">BrowseCraft<small>WEB WORKSPACE</small></div>
+    </div>
+
+    <div class="toolbar">
+      <button class="icon-btn" id="backBtn" title="Back (Alt+←)" aria-label="Back" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+      <button class="icon-btn" id="forwardBtn" title="Forward (Alt+→)" aria-label="Forward" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button class="icon-btn" id="reloadBtn" title="Reload this tab" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg></button>
+    </div>
+
+    <div class="omni">
+      <form class="address-wrap" id="navForm" autocomplete="off">
+        <span class="secure-icon" id="secureIcon" title="Connection status" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+        </span>
+        <input id="address" type="text" spellcheck="false" autocomplete="off"
+               placeholder="Search or enter an address"
+               aria-label="Address and search"
+               role="combobox" aria-expanded="false" aria-controls="omniPop" aria-autocomplete="list">
+        <label class="sr-only" for="engine">Search engine</label>
+        <select class="engine-pick" id="engine" title="Default search engine"></select>
+        <button class="go-btn" type="submit">GO</button>
+      </form>
+      <div class="omni-pop" id="omniPop" role="listbox" aria-label="Suggestions" hidden></div>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="starBtn" title="Bookmark this page (Ctrl+D)" aria-label="Bookmark this page" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg>
+      </button>
+      <button class="icon-btn optional" id="openBtn" title="Open this page in a real browser tab" aria-label="Open in a new tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7M10 14 21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/></svg>
+      </button>
+      <button class="icon-btn optional" id="focusBtn" title="Focus mode — hide the sidebar" aria-label="Focus mode" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M3 12h13M3 18h8"/></svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" title="Switch light / dark" aria-label="Switch theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+      </button>
+      <button class="icon-btn optional" id="fullscreenBtn" title="Fullscreen" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+      <button class="icon-btn" id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.1 1-1.1 1.8v.4M12 17h.01"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="loading-bar" id="loadingBar" data-active="false" aria-hidden="true"><span></span></div>
+
+  <div class="tabstrip">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Open tabs"></div>
+    <button class="new-tab" id="newTabBtn" title="New tab (Ctrl+T)" aria-label="New tab">+</button>
+    <div class="tab-hint">Each tab is an independent frame</div>
+  </div>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <div class="side-label">Workspace</div>
+      <button class="side-item" data-view="start" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg>
+        <span class="label">Start page</span>
+      </button>
+      <button class="side-item" data-view="bookmarks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg>
+        <span class="label">Bookmarks</span><span class="count" id="bookmarkCount">0</span>
+      </button>
+      <button class="side-item" data-view="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+        <span class="label">History</span><span class="count" id="historyCount">0</span>
+      </button>
+      <button class="side-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>
+        <span class="label">Settings &amp; profile</span>
+      </button>
+
+      <div class="side-separator"></div>
+      <div class="side-label">Pinned</div>
+      <div id="pinList"></div>
+      <button class="side-add" id="pinAdd">+ Pin current page</button>
+
+      <div class="side-separator"></div>
+      <div class="side-label">Craft suite</div>
+      <div id="craftList"></div>
+      <div class="side-note">Bookmarks, history, pinned links and settings stay in this browser. Nothing is uploaded.</div>
+    </aside>
+
+    <section class="viewer" id="viewer" aria-label="Page area">
+      <div class="blocked-card" id="blockedCard" hidden role="region" aria-label="This site cannot be embedded">
+    <div class="blocked-inner">
+      <div class="blocked-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 9v5M12 17h.01"/></svg>
+      </div>
+      <h3 id="blockedTitle">This site blocks embedding</h3>
+      <p id="blockedText">The page sent an <code>X-Frame-Options</code> or <code>CSP frame-ancestors</code> rule, which a normal web page cannot override. BrowseCraft will not fake a preview — open the real page in a browser tab.</p>
+      <div class="blocked-actions">
+        <button class="btn primary" id="blockedOpen">Open in a new tab</button>
+        <button class="btn" id="blockedCopy">Copy link</button>
+        <button class="btn" id="blockedShow">Hide this warning</button>
+      </div>
+      <div class="blocked-host" id="blockedHost"></div>
+    </div>
+  </div>
+
+      <div class="frames" id="frames"></div>
+
+      <section class="start-view" id="startView" aria-label="Start page">
+        <div class="start-inner">
+          <div class="start-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21"/><path d="M11 4.6a6.4 6.4 0 0 1 0 12.8M4.6 11h12.8"/></svg>
+          </div>
+          <div class="start-head">
+            <h1>Where to next?</h1>
+            <p>One workspace for the pages you read. Type an address, search the web, or prefix a query with <kbd>!w</kbd> (Wikipedia), <kbd>!d</kbd> (DuckDuckGo), <kbd>!gh</kbd> (GitHub) to search somewhere else for one query.</p>
+          </div>
+          <form class="start-search" id="homeForm">
+            <label class="sr-only" for="homeAddress">Search or address</label>
+            <input id="homeAddress" type="text" spellcheck="false" autocomplete="off" placeholder="Search or enter an address">
+            <button type="submit">Explore</button>
+          </form>
+          <div class="start-hint">Press <kbd>Ctrl</kbd> + <kbd>L</kbd> anywhere to jump to the address bar · <kbd>?</kbd> lists every shortcut</div>
+
+          <div class="quick-label">Pinned links <span>editable in the sidebar</span></div>
+          <div class="quick-grid" id="quickGrid"></div>
+
+          <div class="notice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            <div><strong>Some websites refuse to be framed.</strong> Big sites send <code>X-Frame-Options</code> or a <code>CSP frame-ancestors</code> rule that no in-page app can override, so their pages can render blank here. BrowseCraft warns you before you try, and the ↗ button always opens the real page in a normal tab.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-view" id="bookmarksView" aria-label="Bookmarks">
+        <div class="panel-inner">
+          <h2>Bookmarks</h2>
+          <div class="panel-sub">Saved in this browser only. Right-click is not needed — open, copy, rename or delete with the row buttons.</div>
+          <div class="panel-toolbar">
+            <label class="sr-only" for="bookmarkFilter">Filter bookmarks</label>
+            <input class="field" id="bookmarkFilter" type="text" placeholder="Filter bookmarks…" autocomplete="off">
+            <button class="btn" id="bookmarkAddCurrent">Bookmark current page</button>
+            <button class="btn" id="bookmarkExport">Export</button>
+            <button class="btn" id="bookmarkImport">Import</button>
+          </div>
+          <div id="bookmarkList"></div>
+        </div>
+      </section>
+
+      <section class="panel-view" id="historyView" aria-label="History">
+        <div class="panel-inner">
+          <h2>History</h2>
+          <div class="panel-sub">Every address opened in BrowseCraft, newest first. One row per site, with a visit count.</div>
+          <div class="panel-toolbar">
+            <label class="sr-only" for="historyFilter">Search history</label>
+            <input class="field" id="historyFilter" type="text" placeholder="Search titles and addresses…" autocomplete="off">
+            <button class="btn danger" id="historyClear">Clear all history</button>
+          </div>
+          <div id="historyList"></div>
+        </div>
+      </section>
+
+      <section class="panel-view" id="settingsView" aria-label="Settings">
+        <div class="panel-inner">
+          <h2>Settings &amp; profile</h2>
+          <div class="panel-sub">BrowseCraft keeps everything in this browser's localStorage. Export a profile to move bookmarks, history, pinned links and settings to another machine.</div>
+
+          <div class="settings-group">
+            <div class="setting">
+              <div class="setting-text"><strong>Appearance</strong><span>Auto follows your operating system's light or dark setting.</span></div>
+              <div class="segmented" id="themeSeg" role="group" aria-label="Appearance">
+                <button data-theme-choice="auto">Auto</button>
+                <button data-theme-choice="dark">Dark</button>
+                <button data-theme-choice="light">Light</button>
+              </div>
+            </div>
+            <div class="setting">
+              <div class="setting-text"><strong>Default search engine</strong><span>Used when your input is not a web address. <code>!bang</code> prefixes override it for a single query.</span></div>
+              <label class="sr-only" for="engineSetting">Default search engine</label>
+              <select class="engine-pick" id="engineSetting" style="max-width:130px"></select>
+            </div>
+            <div class="setting">
+              <div class="setting-text"><strong>Open searches in a new tab</strong><span>Searches and bangs open beside the current tab instead of replacing it.</span></div>
+              <label class="switch"><input type="checkbox" id="settingNewTabSearch"><span></span><span class="sr-only">Open searches in a new tab</span></label>
+            </div>
+            <div class="setting">
+              <div class="setting-text"><strong>Restore tabs on launch</strong><span>Reopens the tabs from your last session; they load when you select them.</span></div>
+              <label class="switch"><input type="checkbox" id="settingRestoreSession"><span></span><span class="sr-only">Restore tabs on launch</span></label>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="setting">
+              <div class="setting-text"><strong>Export profile</strong><span>Downloads a JSON file with bookmarks, history, pinned links and settings.</span></div>
+              <button class="btn" id="profileExport">Export JSON</button>
+            </div>
+            <div class="setting">
+              <div class="setting-text"><strong>Import profile</strong><span>Merges a BrowseCraft profile file. Unsafe URLs are dropped on import.</span></div>
+              <button class="btn" id="profileImport">Choose file…</button>
+              <input id="profileFile" type="file" accept="application/json,.json" class="sr-only">
+            </div>
+            <div class="setting">
+              <div class="setting-text"><strong>Storage used</strong><span id="storageNote">Calculating…</span></div>
+              <button class="btn" id="storageRefresh">Refresh</button>
+            </div>
+          </div>
+
+          <div class="settings-group danger-zone">
+            <div class="setting">
+              <div class="setting-text"><strong>Clear browsing data</strong><span>Removes bookmarks, history and pinned links from this browser. Settings are kept.</span></div>
+              <button class="btn danger" id="clearAll">Clear data</button>
+            </div>
+          </div>
+
+          <div class="about">
+            <p><strong>About BrowseCraft.</strong> A browser workspace built into the ArtCraft Live suite: tabbed viewing, an omnibox with search bangs, bookmarks, grouped history, themes and an exportable profile — one static page, no build step, no account.</p>
+            <p><strong>Limits, stated plainly.</strong> Pages load in an iframe, so BrowseCraft cannot read them: no page titles from cross-origin sites, no ad blocking, no cookie control, no injected reader mode, no passwords. Sites that send <code>X-Frame-Options</code> will not render, and the warning tells you so instead of pretending otherwise. Downloads, pop-ups and sign-in flows belong to your real browser.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span class="status-light" id="statusLight" data-state="idle" aria-hidden="true"></span>
+    <span id="statusText" role="status" aria-live="polite">Ready · type an address or a search</span>
+    <span class="status-right" id="statusRight">Local profile</span>
+  </footer>
+</div>
+
+<dialog id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+  <h2 id="shortcutsTitle">Keyboard shortcuts</h2>
+  <p>These work while focus is on the page, not inside a framed website.</p>
+  <table class="shortcut-table">
+    <tbody>
+      <tr><td>Address bar</td><td><kbd>Ctrl</kbd>+<kbd>L</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd></td></tr>
+      <tr><td>New tab</td><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td></tr>
+      <tr><td>Close tab</td><td><kbd>Ctrl</kbd>+<kbd>W</kbd></td></tr>
+      <tr><td>Next / previous tab</td><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd></td></tr>
+      <tr><td>Back / forward</td><td><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>Alt</kbd>+<kbd>→</kbd></td></tr>
+      <tr><td>Bookmark this page</td><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td></tr>
+      <tr><td>History / bookmarks</td><td><kbd>Ctrl</kbd>+<kbd>H</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td></tr>
+      <tr><td>Focus mode</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></td></tr>
+      <tr><td>Close this dialog</td><td><kbd>Esc</kbd></td></tr>
+    </tbody>
+  </table>
+  <div class="dialog-actions"><button class="btn primary" id="shortcutsClose">Got it</button></div>
+</dialog>
+
+<script type="module">
+import {
+  SEARCH_ENGINES,
+  parseQuery,
+  toUsableUrl,
+  hostOf,
+  faviconUrl,
+  displayUrl,
+  titleFromUrl,
+  isLikelyBlocked,
+  upsertBookmark,
+  removeBookmark,
+  isBookmarked,
+  addHistory,
+  removeHistory,
+  searchHistory,
+  groupHistory,
+  formatRelativeTime,
+  rankOmnibox,
+  exportProfile,
+  importProfile,
+  migrateLegacy,
+} from './core.mjs';
+
+/* ---------------- storage ---------------- */
+const KEYS = {
+  settings: 'browsecraft.v1.settings',
+  bookmarks: 'browsecraft.v1.bookmarks',
+  history: 'browsecraft.v1.history',
+  pins: 'browsecraft.v1.pins',
+  tabs: 'browsecraft.v1.tabs',
+  hint: 'browsecraft.v1.embed-dismissed',
+};
+const DEFAULT_SETTINGS = { theme: 'auto', engine: 'google', newTabSearch: false, restoreSession: true };
+const DEFAULT_PINS = [
+  { url: 'https://en.wikipedia.org/', title: 'Wikipedia' },
+  { url: 'https://news.ycombinator.com/', title: 'Hacker News' },
+  { url: 'https://github.com/', title: 'GitHub' },
+  { url: 'https://archive.org/', title: 'Internet Archive' },
+];
+const CRAFT_SUITE = [
+  ['Launcher', '../launcher/'],
+  ['VectorCraft', '../vectorcraft/'],
+  ['PhotoCraft', '../photocraft/'],
+  ['FilmCraft', '../filmcraft/'],
+  ['PdfCraft', '../pdfcraft/'],
+  ['GridCraft', '../gridcraft/'],
+  ['WordCraft', '../wordcraft/'],
+  ['DeckCraft', '../deckcraft/'],
+  ['EditCraft', '../editcraft/'],
+  ['VideoCraft', '../videocraft/'],
+  ['BrowseCraft README', '../browsecraft/README.md'],
+];
+
+const readJSON = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const value = JSON.parse(raw);
+    return value === null ? fallback : value;
+  } catch {
+    return fallback;
+  }
+};
+const writeJSON = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    setStatus('Could not save to this browser · storage may be full or blocked');
+    return false;
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+/* ---------------- state ---------------- */
+const settings = { ...DEFAULT_SETTINGS, ...(readJSON(KEYS.settings, {}) || {}) };
+if (!SEARCH_ENGINES[settings.engine]) settings.engine = DEFAULT_SETTINGS.engine;
+if (!['auto', 'dark', 'light'].includes(settings.theme)) settings.theme = DEFAULT_SETTINGS.theme;
+
+let bookmarks = (readJSON(KEYS.bookmarks, []) || []).filter((x) => x && toUsableUrl(x.url));
+let history = (readJSON(KEYS.history, []) || []).filter((x) => x && toUsableUrl(x.url));
+let pins = (readJSON(KEYS.pins, null) || DEFAULT_PINS.slice()).filter((x) => x && toUsableUrl(x.url));
+
+/* one-time migration from the old SiteLoader app */
+if (!localStorage.getItem(KEYS.bookmarks) && !localStorage.getItem(KEYS.history)) {
+  try {
+    const migrated = migrateLegacy({ bookmarks: localStorage.getItem('slt-bookmarks'), history: localStorage.getItem('slt-history') });
+    if (migrated.bookmarks.length || migrated.history.length) {
+      bookmarks = migrated.bookmarks;
+      history = migrated.history;
+      writeJSON(KEYS.bookmarks, bookmarks);
+      writeJSON(KEYS.history, history);
+    }
+  } catch { /* nothing to migrate */ }
+}
+
+const state = {
+  tabs: [],
+  activeId: null,
+  view: 'start',
+  omniRows: [],
+  omniIndex: -1,
+  dismissedHint: readJSON(KEYS.hint, {}) || {},
+};
+
+let tabSeq = 0;
+let loadTimer = null;
+
+/* ---------------- helpers ---------------- */
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function resolvedTheme() {
+  if (settings.theme === 'auto') return darkQuery.matches ? 'dark' : 'light';
+  return settings.theme;
+}
+function applyTheme() {
+  document.documentElement.dataset.theme = resolvedTheme();
+  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === settings.theme));
+  });
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolvedTheme() === 'dark' ? '#0b0d12' : '#eef1f7');
+}
+darkQuery.addEventListener('change', () => { if (settings.theme === 'auto') applyTheme(); });
+
+function setStatus(message, stateName = 'idle') {
+  const text = $('statusText');
+  if (text) text.textContent = message;
+  const light = $('statusLight');
+  if (light) light.dataset.state = stateName;
+}
+
+function activeTab() {
+  return state.tabs.find((t) => t.id === state.activeId) || null;
+}
+
+function setLoading(active) {
+  $('loadingBar').dataset.active = active ? 'true' : 'false';
+}
+
+function faviconNode(url, className) {
+  const img = el('img', className);
+  img.alt = '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.referrerPolicy = 'no-referrer';
+  const src = faviconUrl(url);
+  if (!src) {
+    img.dataset.fallback = 'true';
+    return img;
+  }
+  img.src = src;
+  img.addEventListener('error', () => { img.dataset.fallback = 'true'; }, { once: true });
+  return img;
+}
+
+function letterFallback(url) {
+  return el('span', 'tab-fallback', (hostOf(url) || '?').charAt(0));
+}
+
+/* ---------------- tabs ---------------- */
+function createTab(init = {}) {
+  const tab = {
+    id: 'tab-' + (++tabSeq),
+    url: init.url || '',
+    title: init.title || (init.url ? titleFromUrl(init.url) : 'New tab'),
+    stack: init.url ? [init.url] : [],
+    index: init.url ? 0 : -1,
+    frame: null,
+    pending: Boolean(init.url),
+    loading: false,
+    revealed: Boolean(init.url && state.dismissedHint[hostOf(init.url)]),
+  };
+  state.tabs.push(tab);
+  if (init.activate !== false) state.activeId = tab.id;
+  return tab;
+}
+
+function persistTabs() {
+  writeJSON(KEYS.tabs, {
+    active: Math.max(0, state.tabs.findIndex((t) => t.id === state.activeId)),
+    tabs: state.tabs.filter((t) => t.url).slice(0, 12).map((t) => ({ url: t.url, title: t.title })),
+  });
+}
+
+function renderTabs() {
+  const strip = $('tabs');
+  strip.replaceChildren();
+  state.tabs.forEach((tab) => {
+    const selected = tab.id === state.activeId;
+    const node = el('div', 'tab');
+    node.dataset.tabId = tab.id;
+    node.setAttribute('role', 'tab');
+    node.setAttribute('aria-selected', String(selected));
+    node.tabIndex = selected ? 0 : -1;
+    node.title = tab.url ? displayUrl(tab.url) : 'New tab';
+    if (tab.url) {
+      node.append(faviconNode(tab.url, 'tab-fav'), letterFallback(tab.url));
+    }
+    const label = el('button', 'tab-label', tab.title || 'New tab');
+    label.type = 'button';
+    label.tabIndex = -1;
+    label.addEventListener('click', (event) => {
+      event.stopPropagation();
+      activateTab(tab.id);
+    });
+    node.append(label);
+    const close = el('button', 'tab-close');
+    close.type = 'button';
+    close.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
+    close.title = 'Close ' + (tab.title || 'tab');
+    close.setAttribute('aria-label', close.title);
+    close.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeTab(tab.id);
+    });
+    node.append(close);
+    node.addEventListener('click', () => activateTab(tab.id));
+    node.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        activateTab(tab.id);
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        closeTab(tab.id);
+      }
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        const index = state.tabs.findIndex((t) => t.id === tab.id);
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        const next = state.tabs[(index + step + state.tabs.length) % state.tabs.length];
+        if (next) {
+          activateTab(next.id);
+          const focusTarget = $('tabs').querySelector('[data-tab-id="' + next.id + '"]');
+          if (focusTarget) focusTarget.focus();
+        }
+      }
+    });
+    strip.append(node);
+  });
+}
+
+function activateTab(id) {
+  const tab = state.tabs.find((t) => t.id === id);
+  if (!tab) return;
+  state.activeId = id;
+  setView(tab.url ? 'page' : 'start', { keepTab: true });
+  renderTabs();
+  syncToolbar();
+  persistTabs();
+}
+
+function closeTab(id) {
+  const index = state.tabs.findIndex((t) => t.id === id);
+  if (index < 0) return;
+  const [tab] = state.tabs.splice(index, 1);
+  if (tab.frame) tab.frame.remove();
+  if (!state.tabs.length) {
+    createTab({ activate: true });
+    setView('start');
+  } else if (state.activeId === id) {
+    const next = state.tabs[Math.min(index, state.tabs.length - 1)];
+    state.activeId = next.id;
+    setView(next.url ? 'page' : 'start', { keepTab: true });
+  }
+  renderTabs();
+  syncToolbar();
+  persistTabs();
+}
+
+function ensureFrame(tab) {
+  if (tab.frame) return tab.frame;
+  const frame = document.createElement('iframe');
+  frame.title = 'Website: ' + (tab.url ? hostOf(tab.url) : 'page');
+  frame.setAttribute('allow', 'fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-read; clipboard-write');
+  frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  frame.addEventListener('load', () => {
+    tab.loading = false;
+    if (tab.id === state.activeId && state.view === 'page') {
+      setLoading(false);
+      clearTimeout(loadTimer);
+      const blocked = isLikelyBlocked(tab.url);
+      setStatus(blocked.blocked
+        ? 'Load finished · if the frame is blank, ' + blocked.label + ' refused embedding'
+        : 'Load finished · ' + hostOf(tab.url), blocked.blocked ? 'blocked' : 'idle');
+    }
+  });
+  tab.frame = frame;
+  $('frames').append(frame);
+  return frame;
+}
+
+function loadUrl(url, tab = activeTab(), options = {}) {
+  const usable = toUsableUrl(url);
+  if (!usable) {
+    setStatus('Only http:// and https:// addresses can be opened.', 'blocked');
+    return;
+  }
+  if (!tab) {
+    tab = createTab({ activate: true });
+  }
+  tab.url = usable;
+  tab.title = titleFromUrl(usable);
+  if (options.push !== false) {
+    tab.stack = tab.stack.slice(0, tab.index + 1);
+    tab.stack.push(usable);
+    if (tab.stack.length > 60) tab.stack.shift();
+    tab.index = tab.stack.length - 1;
+  }
+  if (state.activeId !== tab.id) state.activeId = tab.id;
+  const frame = ensureFrame(tab);
+  tab.pending = false;
+  tab.loading = true;
+  frame.src = usable;
+  $('address').value = usable;
+  if (options.record !== false) {
+    history = addHistory(history, { url: usable, title: tab.title }, { limit: 500 });
+    writeJSON(KEYS.history, history);
+    updateCounts();
+  }
+  tab.revealed = Boolean(state.dismissedHint[hostOf(usable)]);
+  setView('page', { keepTab: true });
+  renderTabs();
+  syncToolbar();
+  setLoading(true);
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => {
+    if (tab.loading) {
+      setLoading(false);
+      setStatus('Still loading · ' + hostOf(usable) + ' — heavy pages take a while', 'busy');
+    }
+  }, 20000);
+  setStatus('Loading ' + hostOf(usable) + '…', 'busy');
+  persistTabs();
+}
+
+function tabGo(delta) {
+  const tab = activeTab();
+  if (!tab) return;
+  const next = tab.index + delta;
+  if (next < 0 || next >= tab.stack.length) return;
+  tab.index = next;
+  loadUrl(tab.stack[next], tab, { push: false, record: false });
+}
+
+function syncToolbar() {
+  const tab = activeTab();
+  const hasUrl = Boolean(tab && tab.url);
+  $('backBtn').disabled = !tab || tab.index <= 0;
+  $('forwardBtn').disabled = !tab || tab.index < 0 || tab.index >= tab.stack.length - 1;
+  $('reloadBtn').disabled = !hasUrl;
+  $('starBtn').disabled = !hasUrl;
+  $('openBtn').disabled = !hasUrl;
+  if (hasUrl) {
+    $('address').value = tab.url;
+    $('starBtn').setAttribute('aria-pressed', String(isBookmarked(bookmarks, tab.url)));
+    const icon = $('secureIcon');
+    icon.className = 'secure-icon ' + (tab.url.startsWith('https:') ? 'https' : 'http');
+    icon.title = tab.url.startsWith('https:') ? 'HTTPS address' : 'Plain HTTP — no transport encryption';
+    $('statusRight').textContent = hostOf(tab.url).toUpperCase().slice(0, 42) || 'BROWSECRAFT';
+  } else {
+    $('address').value = '';
+    $('starBtn').setAttribute('aria-pressed', 'false');
+    $('secureIcon').className = 'secure-icon';
+    $('secureIcon').title = 'No page loaded';
+    const open = state.tabs.filter((t) => t.url).length;
+    $('statusRight').textContent = open ? open + (open === 1 ? ' page' : ' pages') : 'Local profile';
+  }
+}
+
+/* ---------------- views ---------------- */
+function setView(name, options = {}) {
+  state.view = name;
+  const tab = activeTab();
+  const pageActive = name === 'page' && tab && tab.url;
+  if (pageActive && tab.pending) {
+    const frame = ensureFrame(tab);
+    tab.pending = false;
+    tab.loading = true;
+    frame.src = tab.url;
+    setLoading(true);
+  }
+  syncBlockedCard(tab);
+  $('startView').style.display = name === 'start' ? 'block' : 'none';
+  $('bookmarksView').style.display = name === 'bookmarks' ? 'block' : 'none';
+  $('historyView').style.display = name === 'history' ? 'block' : 'none';
+  $('settingsView').style.display = name === 'settings' ? 'block' : 'none';
+  document.querySelectorAll('[data-view]').forEach((node) => {
+    if (node.dataset.view === name) node.setAttribute('aria-current', 'page');
+    else node.removeAttribute('aria-current');
+  });
+  if (!options.keepTab) syncToolbar();
+  if (name === 'bookmarks') renderBookmarks();
+  if (name === 'history') renderHistory();
+  if (name === 'settings') renderSettings();
+}
+
+function syncBlockedCard(tab) {
+  const card = $('blockedCard');
+  const blocked = tab && tab.url && state.view === 'page' ? isLikelyBlocked(tab.url) : { blocked: false };
+  const show = Boolean(blocked.blocked) && !tab.revealed;
+  card.hidden = !show;
+  if (show) {
+    $('blockedTitle').textContent = blocked.label + ' blocks embedding';
+    $('blockedHost').textContent = tab.url;
+  }
+  state.tabs.forEach((item) => {
+    if (item.frame) item.frame.dataset.visible = String(item.id === (tab && tab.id) && state.view === 'page' && !show);
+  });
+}
+
+/* ---------------- omnibox ---------------- */
+const GLYPHS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21"/>',
+  url: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  bookmark: '<path d="M6 4h12v17l-6-4-6 4z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  quick: '<path d="m12 3 2.6 6.3 6.4.5-4.9 4.2 1.5 6.5L12 17l-5.6 3.5 1.5-6.5L3 9.8l6.4-.5z"/>',
+};
+function renderSuggestions(rows) {
+  const pop = $('omniPop');
+  state.omniRows = rows;
+  state.omniIndex = rows.length ? 0 : -1;
+  pop.replaceChildren();
+  if (!rows.length) {
+    pop.hidden = true;
+    $('address').setAttribute('aria-expanded', 'false');
+    return;
+  }
+  rows.forEach((row, index) => {
+    const button = el('button', 'omni-row');
+    button.type = 'button';
+    button.setAttribute('role', 'option');
+    button.setAttribute('aria-selected', String(index === state.omniIndex));
+    const glyph = el('span', 'omni-glyph');
+    glyph.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (GLYPHS[row.type] || GLYPHS.url) + '</svg>';
+    const main = el('div', 'omni-main');
+    const subtitle = row.type === 'search' ? row.subtitle : row.subtitle + ' · ' + displayUrl(row.url);
+    main.append(el('div', 'omni-title', row.title), el('div', 'omni-sub', subtitle));
+    button.append(glyph, main);
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => {
+      hideSuggestions();
+      go(row.url, row.type === 'search');
+    });
+    button.addEventListener('mouseenter', () => {
+      state.omniIndex = index;
+      [...pop.children].forEach((child, i) => child.setAttribute('aria-selected', String(i === index)));
+    });
+    pop.append(button);
+  });
+  pop.hidden = false;
+  $('address').setAttribute('aria-expanded', 'true');
+}
+
+function hideSuggestions() {
+  $('omniPop').hidden = true;
+  $('address').setAttribute('aria-expanded', 'false');
+  state.omniIndex = -1;
+  state.omniRows = [];
+}
+
+function updateSuggestions() {
+  const query = $('address').value;
+  const rows = rankOmnibox({ query, engine: settings.engine, bookmarks, history, quickLinks: pins, limit: 8 });
+  renderSuggestions(rows);
+}
+
+function go(raw, preferNewTab = false) {
+  const parsed = parseQuery(raw, { engine: settings.engine });
+  if (parsed.kind === 'empty') {
+    setStatus('Type an address or a search first');
+    return;
+  }
+  if (parsed.kind === 'invalid') {
+    setStatus(parsed.message, 'blocked');
+    return;
+  }
+  if (parsed.kind === 'search' && (preferNewTab || settings.newTabSearch)) {
+    const tab = createTab({ url: parsed.url, activate: true });
+    loadUrl(parsed.url, tab);
+    return;
+  }
+  loadUrl(parsed.url);
+}
+
+/* ---------------- bookmarks / history / pins rendering ---------------- */
+function updateCounts() {
+  $('bookmarkCount').textContent = String(bookmarks.length);
+  $('historyCount').textContent = String(history.length);
+}
+
+function bindOpenRow(row, url, title) {
+  const open = el('button', 'row-title', title || titleFromUrl(url));
+  open.type = 'button';
+  open.title = 'Open ' + displayUrl(url);
+  open.addEventListener('click', () => loadUrl(url));
+  row.append(open);
+}
+
+function iconButton(label, path, handler, extra = '') {
+  const button = el('button', 'icon-mini ' + extra);
+  button.type = 'button';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+  button.addEventListener('click', handler);
+  return button;
+}
+
+const ICONS = {
+  open: '<path d="M14 3h7v7M10 14 21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+  edit: '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="m13 6 4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+};
+
+function renderBookmarks() {
+  const target = $('bookmarkList');
+  const filter = ($('bookmarkFilter').value || '').trim().toLowerCase();
+  const items = bookmarks.filter((x) => !filter || String(x.title).toLowerCase().includes(filter) || String(x.url).toLowerCase().includes(filter));
+  target.replaceChildren();
+  if (!items.length) {
+    target.append(el('div', 'empty', bookmarks.length
+      ? 'No bookmark matches “' + filter + '”.'
+      : 'No bookmarks yet. Open a page and press Ctrl+D, or use “Bookmark current page”.'));
+    return;
+  }
+  items.forEach((item) => {
+    const row = el('div', 'list-row');
+    row.append(faviconNode(item.url, 'row-fav'));
+    const main = el('div', 'row-main');
+    bindOpenRow(main, item.url, item.title);
+    main.append(el('div', 'row-url', item.url));
+    const actions = el('div', 'row-actions');
+    actions.append(
+      iconButton('Open in this tab', ICONS.open, () => loadUrl(item.url)),
+      iconButton('Copy address', ICONS.copy, () => copyText(item.url)),
+      iconButton('Rename bookmark', ICONS.edit, () => startRename(row, main, item)),
+      iconButton('Delete bookmark', ICONS.trash, () => {
+        bookmarks = removeBookmark(bookmarks, item.url);
+        writeJSON(KEYS.bookmarks, bookmarks);
+        updateCounts();
+        renderBookmarks();
+        syncToolbar();
+        setStatus('Bookmark removed');
+      }, 'danger optional'),
+    );
+    row.append(main, actions);
+    target.append(row);
+  });
+}
+
+function startRename(row, main, item) {
+  const input = el('input', 'edit-input');
+  input.type = 'text';
+  input.value = item.title;
+  input.setAttribute('aria-label', 'Bookmark name');
+  const titleNode = main.querySelector('.row-title');
+  titleNode.replaceWith(input);
+  input.focus();
+  input.select();
+  let settled = false;
+  const commit = (save) => {
+    if (settled) return;
+    settled = true;
+    if (save) {
+      const next = input.value.trim();
+      if (next) {
+        bookmarks = upsertBookmark(bookmarks, { url: item.url, title: next, addedAt: item.addedAt });
+        writeJSON(KEYS.bookmarks, bookmarks);
+        setStatus('Bookmark renamed');
+      }
+    }
+    renderBookmarks();
+  };
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); commit(true); }
+    if (event.key === 'Escape') { event.preventDefault(); commit(false); }
+  });
+  input.addEventListener('blur', () => commit(true), { once: true });
+}
+
+function renderHistory() {
+  const target = $('historyList');
+  const items = searchHistory(history, $('historyFilter').value);
+  target.replaceChildren();
+  if (!items.length) {
+    target.append(el('div', 'empty', history.length ? 'No history entry matches that search.' : 'Nothing here yet — pages you open will be listed by day.'));
+    return;
+  }
+  groupHistory(items).forEach((group) => {
+    target.append(el('div', 'group-label', group.label));
+    group.items.forEach((item) => {
+      const row = el('div', 'list-row');
+      row.append(faviconNode(item.url, 'row-fav'));
+      const main = el('div', 'row-main');
+      bindOpenRow(main, item.url, item.title);
+      main.append(el('div', 'row-url', displayUrl(item.url) + ' · ' + formatRelativeTime(item.time) + ' · ' + (item.visits || 1) + (item.visits === 1 ? ' visit' : ' visits')));
+      const actions = el('div', 'row-actions');
+      actions.append(
+        iconButton('Open in this tab', ICONS.open, () => loadUrl(item.url)),
+        iconButton('Copy address', ICONS.copy, () => copyText(item.url)),
+        iconButton('Remove from history', ICONS.trash, () => {
+          history = removeHistory(history, item.url);
+          writeJSON(KEYS.history, history);
+          updateCounts();
+          renderHistory();
+        }, 'danger optional'),
+      );
+      row.append(main, actions);
+      target.append(row);
+    });
+  });
+}
+
+function renderPins() {
+  const list = $('pinList');
+  list.replaceChildren();
+  pins.forEach((pin) => {
+    const row = el('div', 'pin-row');
+    const open = el('button', 'side-item');
+    open.type = 'button';
+    open.title = displayUrl(pin.url);
+    open.append(faviconNode(pin.url, 'fav'), el('span', 'label', pin.title || titleFromUrl(pin.url)));
+    open.addEventListener('click', () => loadUrl(pin.url));
+    const remove = el('button', 'remove', '×');
+    remove.type = 'button';
+    remove.title = 'Unpin ' + (pin.title || pin.url);
+    remove.setAttribute('aria-label', remove.title);
+    remove.addEventListener('click', () => {
+      pins = pins.filter((p) => p.url !== pin.url);
+      writeJSON(KEYS.pins, pins);
+      renderPins();
+      renderQuickGrid();
+      setStatus('Unpinned ' + (pin.title || hostOf(pin.url)));
+    });
+    row.append(open, remove);
+    list.append(row);
+  });
+  if (!pins.length) list.append(el('div', 'side-note', 'No pinned links. Open a page, then pin it.'));
+}
+
+function renderQuickGrid() {
+  const grid = $('quickGrid');
+  grid.replaceChildren();
+  const items = pins.slice(0, 8);
+  if (!items.length) {
+    grid.append(el('div', 'empty', 'Pin a page to see it here.'));
+    return;
+  }
+  items.forEach((pin) => {
+    const button = el('button', 'quick');
+    button.type = 'button';
+    const img = faviconNode(pin.url, 'q-fav');
+    button.append(img, el('span', 'q-letter', (pin.title || hostOf(pin.url)).charAt(0).toUpperCase()), el('span', '', pin.title || titleFromUrl(pin.url)));
+    button.addEventListener('click', () => loadUrl(pin.url));
+    grid.append(button);
+  });
+}
+
+function renderCraftList() {
+  const list = $('craftList');
+  list.replaceChildren();
+  CRAFT_SUITE.forEach(([name, path]) => {
+    const button = el('button', 'side-item');
+    button.type = 'button';
+    button.title = 'Open ' + name;
+    button.append(el('span', 'label', name));
+    button.addEventListener('click', () => loadUrl(new URL(path, location.href).href));
+    list.append(button);
+  });
+}
+
+/* ---------------- settings ---------------- */
+function renderSettings() {
+  $('engineSetting').value = settings.engine;
+  $('settingNewTabSearch').checked = settings.newTabSearch;
+  $('settingRestoreSession').checked = settings.restoreSession;
+  applyTheme();
+  updateStorageNote();
+}
+
+function updateStorageNote() {
+  const bytes = [KEYS.settings, KEYS.bookmarks, KEYS.history, KEYS.pins, KEYS.tabs]
+    .map((key) => (localStorage.getItem(key) || '').length)
+    .reduce((a, b) => a + b, 0);
+  $('storageNote').textContent = 'About ' + (bytes < 1024 ? bytes + ' bytes' : (bytes / 1024).toFixed(1) + ' KB') + ' across bookmarks, history, pinned links, tabs and settings.';
+}
+
+/* ---------------- data actions ---------------- */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus('Address copied to the clipboard');
+  } catch {
+    setStatus('Clipboard access was refused · copy the address from the bar instead', 'blocked');
+  }
+}
+
+function download(filename, text, type = 'application/json') {
+  try {
+    const blob = new Blob([text], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return true;
+  } catch {
+    setStatus('Download failed in this browser', 'blocked');
+    return false;
+  }
+}
+
+function saveSettings() {
+  writeJSON(KEYS.settings, settings);
+  applyTheme();
+}
+
+function profileBlob() {
+  return exportProfile({ settings, bookmarks, history, quickLinks: pins });
+}
+
+/* ---------------- boot ---------------- */
+function buildEngineSelects() {
+  const options = Object.values(SEARCH_ENGINES).map((engine) => {
+    const option = document.createElement('option');
+    option.value = engine.id;
+    option.textContent = engine.label;
+    return option;
+  });
+  [$('engine'), $('engineSetting')].forEach((select) => {
+    select.replaceChildren(...options.map((node) => node.cloneNode(true)));
+    select.value = settings.engine;
+  });
+}
+
+function restoreSession() {
+  const saved = readJSON(KEYS.tabs, null);
+  if (settings.restoreSession && saved && Array.isArray(saved.tabs) && saved.tabs.length) {
+    const restored = saved.tabs
+      .filter((t) => t && toUsableUrl(t.url))
+      .map((t) => ({ url: toUsableUrl(t.url), title: t.title || titleFromUrl(t.url) }));
+    if (restored.length) {
+      restored.forEach((t) => createTab({ url: t.url, title: t.title, activate: false }));
+      const active = state.tabs[Number(saved.active)] || state.tabs[0];
+      state.activeId = active.id;
+      if (active.url) {
+        setView('page', { keepTab: true });
+      } else {
+        setView('start');
+      }
+      renderTabs();
+      syncToolbar();
+      setStatus('Session restored · ' + state.tabs.length + ' tab' + (state.tabs.length === 1 ? '' : 's'), 'idle');
+      return;
+    }
+  }
+  createTab({ activate: true });
+  setView('start');
+}
+
+function wireEvents() {
+  $('navForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    hideSuggestions();
+    go($('address').value);
+    $('address').blur();
+  });
+
+  $('homeForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = $('homeAddress').value;
+    if (!value.trim()) { $('homeAddress').focus(); return; }
+    go(value);
+    $('homeAddress').value = '';
+  });
+
+  $('address').addEventListener('focus', () => {
+    $('address').select();
+    updateSuggestions();
+  });
+  $('address').addEventListener('input', updateSuggestions);
+  $('address').addEventListener('keydown', (event) => {
+    const pop = $('omniPop');
+    const open = !pop.hidden && state.omniRows.length > 0;
+    if (event.key === 'ArrowDown' && open) {
+      event.preventDefault();
+      state.omniIndex = (state.omniIndex + 1) % state.omniRows.length;
+      [...pop.children].forEach((child, i) => child.setAttribute('aria-selected', String(i === state.omniIndex)));
+    } else if (event.key === 'ArrowUp' && open) {
+      event.preventDefault();
+      state.omniIndex = (state.omniIndex - 1 + state.omniRows.length) % state.omniRows.length;
+      [...pop.children].forEach((child, i) => child.setAttribute('aria-selected', String(i === state.omniIndex)));
+    } else if (event.key === 'Enter') {
+      if (open && state.omniIndex >= 0) {
+        event.preventDefault();
+        const row = state.omniRows[state.omniIndex];
+        hideSuggestions();
+        go(row.url, row.type === 'search');
+        $('address').blur();
+      }
+    } else if (event.key === 'Escape') {
+      hideSuggestions();
+      const tab = activeTab();
+      event.currentTarget.value = tab?.url || '';
+      event.currentTarget.blur();
+    }
+  });
+  $('address').addEventListener('blur', () => {
+    setTimeout(() => {
+      hideSuggestions();
+      const tab = activeTab();
+      if (document.activeElement !== $('address')) $('address').value = tab?.url || '';
+    }, 120);
+  });
+
+  $('engine').addEventListener('change', (event) => {
+    settings.engine = event.target.value;
+    saveSettings();
+    buildEngineSelects();
+    setStatus('Default search engine: ' + SEARCH_ENGINES[settings.engine].label);
+    $('address').focus();
+  });
+
+  $('backBtn').addEventListener('click', () => tabGo(-1));
+  $('forwardBtn').addEventListener('click', () => tabGo(1));
+  $('reloadBtn').addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || !tab.url) { setStatus('Nothing to reload'); return; }
+    if (tab.frame) tab.frame.src = tab.url;
+    setLoading(true);
+    setStatus('Reloading ' + hostOf(tab.url) + '…', 'busy');
+  });
+
+  $('starBtn').addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || !tab.url) { setStatus('Open a page before bookmarking'); return; }
+    if (isBookmarked(bookmarks, tab.url)) {
+      bookmarks = removeBookmark(bookmarks, tab.url);
+      setStatus('Bookmark removed');
+    } else {
+      bookmarks = upsertBookmark(bookmarks, { url: tab.url, title: tab.title });
+      setStatus('Bookmark saved in this browser');
+    }
+    writeJSON(KEYS.bookmarks, bookmarks);
+    updateCounts();
+    syncToolbar();
+    if (state.view === 'bookmarks') renderBookmarks();
+  });
+
+  $('openBtn').addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || !tab.url) { setStatus('Open a page first'); return; }
+    const win = window.open(tab.url, '_blank', 'noopener,noreferrer');
+    setStatus(win ? 'Opened in a real browser tab' : 'Your browser blocked the new tab · allow pop-ups for this site', win ? 'idle' : 'blocked');
+  });
+
+  $('focusBtn').addEventListener('click', () => {
+    const next = document.body.dataset.focus !== 'true';
+    document.body.dataset.focus = String(next);
+    $('focusBtn').setAttribute('aria-pressed', String(next));
+    setStatus(next ? 'Focus mode on · sidebar hidden' : 'Focus mode off');
+  });
+
+  $('themeBtn').addEventListener('click', () => {
+    settings.theme = resolvedTheme() === 'dark' ? 'light' : 'dark';
+    saveSettings();
+    renderSettings();
+    setStatus('Theme: ' + settings.theme);
+  });
+
+  $('fullscreenBtn').addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await $('viewer').requestFullscreen();
+      else await document.exitFullscreen();
+    } catch {
+      setStatus('Fullscreen is not available in this browser', 'blocked');
+    }
+  });
+
+  $('helpBtn').addEventListener('click', () => $('shortcutsDialog').showModal());
+  $('shortcutsClose').addEventListener('click', () => $('shortcutsDialog').close());
+
+  $('newTabBtn').addEventListener('click', () => {
+    const tab = createTab({ activate: true });
+    setView('start');
+    renderTabs();
+    syncToolbar();
+    persistTabs();
+    setStatus('New tab ready');
+    setTimeout(() => $('homeAddress').focus(), 30);
+    return tab;
+  });
+
+  document.querySelectorAll('[data-view]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const current = activeTab();
+      if (node.dataset.view === 'start' && current && current.url) {
+        createTab({ activate: true });
+        renderTabs();
+        syncToolbar();
+      }
+      setView(node.dataset.view);
+      if (node.dataset.view === 'start') setStatus('Start page');
+      if (node.dataset.view === 'bookmarks') setStatus(bookmarks.length + ' bookmark' + (bookmarks.length === 1 ? '' : 's'));
+      if (node.dataset.view === 'history') setStatus(history.length + ' history entr' + (history.length === 1 ? 'y' : 'ies'));
+      if (node.dataset.view === 'settings') setStatus('Settings · stored on this device');
+    });
+  });
+
+  $('pinAdd').addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || !tab.url) { setStatus('Open a page before pinning it'); return; }
+    if (pins.some((p) => p.url === tab.url)) { setStatus('That page is already pinned'); return; }
+    pins.unshift({ url: tab.url, title: tab.title });
+    pins = pins.slice(0, 24);
+    writeJSON(KEYS.pins, pins);
+    renderPins();
+    renderQuickGrid();
+    setStatus('Pinned ' + tab.title);
+  });
+
+  $('bookmarkFilter').addEventListener('input', renderBookmarks);
+  $('bookmarkAddCurrent').addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || !tab.url) { setStatus('Open a page before bookmarking it'); return; }
+    bookmarks = upsertBookmark(bookmarks, { url: tab.url, title: tab.title });
+    writeJSON(KEYS.bookmarks, bookmarks);
+    updateCounts();
+    renderBookmarks();
+    syncToolbar();
+    setStatus('Bookmark saved');
+  });
+  $('bookmarkExport').addEventListener('click', () => {
+    if (download('browsecraft-profile.json', profileBlob())) setStatus('Profile exported');
+  });
+  $('bookmarkImport').addEventListener('click', () => $('profileFile').click());
+  $('historyFilter').addEventListener('input', renderHistory);
+  $('historyClear').addEventListener('click', () => {
+    if (!history.length) { setStatus('History is already empty'); return; }
+    if (!window.confirm('Clear all ' + history.length + ' history entries? This cannot be undone.')) return;
+    history = [];
+    writeJSON(KEYS.history, history);
+    updateCounts();
+    renderHistory();
+    setStatus('History cleared');
+  });
+
+  $('settingNewTabSearch').addEventListener('change', (event) => {
+    settings.newTabSearch = event.target.checked;
+    saveSettings();
+    setStatus('Searches ' + (settings.newTabSearch ? 'open in a new tab' : 'open in the current tab'));
+  });
+  $('settingRestoreSession').addEventListener('change', (event) => {
+    settings.restoreSession = event.target.checked;
+    saveSettings();
+    setStatus('Session restore ' + (settings.restoreSession ? 'on' : 'off'));
+  });
+  $('engineSetting').addEventListener('change', (event) => {
+    settings.engine = event.target.value;
+    saveSettings();
+    buildEngineSelects();
+    setStatus('Default search engine: ' + SEARCH_ENGINES[settings.engine].label);
+  });
+
+  document.querySelectorAll('[data-theme-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      settings.theme = button.dataset.themeChoice;
+      saveSettings();
+      renderSettings();
+      setStatus('Appearance: ' + settings.theme);
+    });
+  });
+
+  $('profileExport').addEventListener('click', () => {
+    if (download('browsecraft-profile.json', profileBlob())) setStatus('Profile exported');
+  });
+  $('profileImport').addEventListener('click', () => $('profileFile').click());
+  $('profileFile').addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const result = importProfile(text);
+    if (!result.ok) { setStatus(result.error, 'blocked'); event.target.value = ''; return; }
+    const p = result.profile;
+    Object.assign(settings, p.settings);
+    bookmarks = p.bookmarks.concat(bookmarks.filter((b) => !p.bookmarks.some((x) => x.url === b.url))).slice(0, 500);
+    history = p.history.concat(history.filter((h) => !p.history.some((x) => x.url === h.url))).slice(0, 500);
+    if (p.quickLinks.length) pins = p.quickLinks.concat(pins.filter((q) => !p.quickLinks.some((x) => x.url === q.url))).slice(0, 24);
+    saveSettings();
+    writeJSON(KEYS.bookmarks, bookmarks);
+    writeJSON(KEYS.history, history);
+    writeJSON(KEYS.pins, pins);
+    updateCounts();
+    renderPins();
+    renderQuickGrid();
+    renderSettings();
+    syncToolbar();
+    setStatus('Profile imported · ' + p.bookmarks.length + ' bookmarks, ' + p.history.length + ' history entries');
+    event.target.value = '';
+  });
+
+  $('clearAll').addEventListener('click', () => {
+    if (!window.confirm('Remove bookmarks, history and pinned links from this browser? Settings stay.')) return;
+    bookmarks = [];
+    history = [];
+    pins = [];
+    writeJSON(KEYS.bookmarks, bookmarks);
+    writeJSON(KEYS.history, history);
+    writeJSON(KEYS.pins, pins);
+    updateCounts();
+    renderPins();
+    renderQuickGrid();
+    renderSettings();
+    renderBookmarks();
+    syncToolbar();
+    setStatus('Browsing data cleared from this browser');
+  });
+
+  $('storageRefresh').addEventListener('click', () => {
+    updateStorageNote();
+    setStatus('Storage estimate refreshed');
+  });
+
+  $('blockedOpen').addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || !tab.url) return;
+    const win = window.open(tab.url, '_blank', 'noopener,noreferrer');
+    setStatus(win ? 'Opened in a real browser tab' : 'Your browser blocked the new tab · allow pop-ups', win ? 'idle' : 'blocked');
+  });
+  $('blockedCopy').addEventListener('click', () => {
+    const tab = activeTab();
+    if (tab && tab.url) copyText(tab.url);
+  });
+  $('blockedShow').addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab) return;
+    tab.revealed = true;
+    state.dismissedHint[hostOf(tab.url)] = true;
+    writeJSON(KEYS.hint, state.dismissedHint);
+    syncBlockedCard(tab);
+    setStatus('Showing the frame · most of these sites render blank by their own rule', 'blocked');
+  });
+
+  document.addEventListener('keydown', (event) => {
+    const meta = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (meta && (key === 'l' || key === 'k')) {
+      event.preventDefault();
+      $('address').focus();
+      $('address').select();
+      updateSuggestions();
+      return;
+    }
+    if (meta && key === 't') {
+      event.preventDefault();
+      $('newTabBtn').click();
+      return;
+    }
+    if (meta && key === 'w') {
+      event.preventDefault();
+      if (state.activeId) closeTab(state.activeId);
+      return;
+    }
+    if (meta && key === 'tab') {
+      event.preventDefault();
+      if (state.tabs.length < 2) return;
+      const index = state.tabs.findIndex((t) => t.id === state.activeId);
+      const next = (index + (event.shiftKey ? -1 : 1) + state.tabs.length) % state.tabs.length;
+      activateTab(state.tabs[next].id);
+      return;
+    }
+    if (meta && key === 'd') {
+      event.preventDefault();
+      $('starBtn').click();
+      return;
+    }
+    if (meta && key === 'h') {
+      event.preventDefault();
+      setView('history');
+      return;
+    }
+    if (meta && event.shiftKey && key === 'o') {
+      event.preventDefault();
+      setView('bookmarks');
+      return;
+    }
+    if (meta && event.shiftKey && key === 'b') {
+      event.preventDefault();
+      $('focusBtn').click();
+      return;
+    }
+    if (event.altKey && event.key === 'ArrowLeft') {
+      event.preventDefault();
+      tabGo(-1);
+      return;
+    }
+    if (event.altKey && event.key === 'ArrowRight') {
+      event.preventDefault();
+      tabGo(1);
+      return;
+    }
+    if (key === 'escape' && document.fullscreenElement) document.exitFullscreen();
+    if (key === '?' && !event.metaKey && !meta && !/^(input|textarea|select)$/i.test(document.activeElement.tagName)) {
+      event.preventDefault();
+      $('shortcutsDialog').showModal();
+    }
+  });
+
+  window.addEventListener('beforeunload', persistTabs);
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+    /* offline shell is a bonus; the app works without it */
+  });
+}
+
+/* ---------------- start ---------------- */
+buildEngineSelects();
+applyTheme();
+wireEvents();
+renderCraftList();
+renderPins();
+renderQuickGrid();
+updateCounts();
+restoreSession();
+renderTabs();
+syncToolbar();
+renderBookmarks();
+renderHistory();
+renderSettings();
+registerServiceWorker();
+</script>
+<script src="../inspector/inspector.js" defer></script>
+<script src="../assistant/widget.js" data-craft="browsecraft" defer></script>
+</body>
+</html>
