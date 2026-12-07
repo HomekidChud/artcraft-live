@@ -89,6 +89,7 @@
     #address::placeholder { color: var(--muted-2); }
     .engine-pick { height: 27px; max-width: 92px; padding: 0 4px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--muted); font-size: 10.5px; }
     .engine-pick:hover { color: var(--text); }
+    .setting-note { margin: 0 0 2px; color: var(--muted-2); font-size: 11px; line-height: 1.5; }
     .go-btn { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--accent-2); color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; }
     .go-btn:hover { background: var(--accent); }
 
@@ -415,7 +416,8 @@
       <h3 id="blockedTitle">This site blocks embedding</h3>
       <p id="blockedText">The page sent an <code>X-Frame-Options</code> or <code>CSP frame-ancestors</code> rule, which a normal web page cannot override. BrowseCraft will not fake a preview — open the real page in a browser tab.</p>
       <div class="blocked-actions">
-        <button class="btn primary" id="blockedOpen">Open in a new tab</button>
+        <button class="btn primary" id="blockedRescue" hidden></button>
+        <button class="btn" id="blockedOpen">Open in a new tab</button>
         <button class="btn" id="blockedCopy">Copy link</button>
         <button class="btn" id="blockedShow">Hide this warning</button>
       </div>
@@ -438,7 +440,7 @@
           </div>
           <div class="start-head">
             <h1>Where to next?</h1>
-            <p>One workspace for the pages you read. Type an address, search the web, or prefix a query with <kbd>!w</kbd> (Wikipedia), <kbd>!d</kbd> (DuckDuckGo), <kbd>!gh</kbd> (GitHub) to search somewhere else for one query.</p>
+            <p>One workspace for the pages you read. Type an address or a search — results render right here. Prefix a query with <kbd>!w</kbd> (Wikipedia), <kbd>!g</kbd> (Google) or <kbd>!gh</kbd> (GitHub) to search somewhere else for one query.</p>
           </div>
           <form class="start-search" id="homeForm">
             <label class="sr-only" for="homeAddress">Search or address</label>
@@ -503,6 +505,11 @@
               <div class="setting-text"><strong>Default search engine</strong><span>Used when your input is not a web address. <code>!bang</code> prefixes override it for a single query.</span></div>
               <label class="sr-only" for="engineSetting">Default search engine</label>
               <select class="engine-pick" id="engineSetting" style="max-width:130px"></select>
+            </div>
+            <p class="setting-note">Bing and Wikipedia render inside BrowseCraft. Google, DuckDuckGo, YouTube and GitHub send framing rules that no web page can override, so they open in a real browser tab.</p>
+            <div class="setting">
+              <div class="setting-text"><strong>Rescue searches that cannot load here</strong><span>Google, DuckDuckGo and YouTube refuse to be framed, so the same query is re-run on Bing, which does load inside the app.</span></div>
+              <label class="switch"><input type="checkbox" id="settingAutoRescue"><span></span><span class="sr-only">Rescue searches that cannot load here</span></label>
             </div>
             <div class="setting">
               <div class="setting-text"><strong>Open searches in a new tab</strong><span>Searches and bangs open beside the current tab instead of replacing it.</span></div>
@@ -575,6 +582,9 @@
 <script type="module">
 import {
   SEARCH_ENGINES,
+  DEFAULT_ENGINE,
+  searchQueryFrom,
+  rescueSearchUrl,
   parseQuery,
   toUsableUrl,
   hostOf,
@@ -605,7 +615,7 @@ const KEYS = {
   tabs: 'browsecraft.v1.tabs',
   hint: 'browsecraft.v1.embed-dismissed',
 };
-const DEFAULT_SETTINGS = { theme: 'auto', engine: 'google', newTabSearch: false, restoreSession: true };
+const DEFAULT_SETTINGS = { theme: 'auto', engine: DEFAULT_ENGINE, newTabSearch: false, restoreSession: true, autoRescue: true };
 const DEFAULT_PINS = [
   { url: 'https://en.wikipedia.org/', title: 'Wikipedia' },
   { url: 'https://news.ycombinator.com/', title: 'Hacker News' },
@@ -647,6 +657,7 @@ const writeJSON = (key, value) => {
 };
 
 const $ = (id) => document.getElementById(id);
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -881,10 +892,21 @@ function ensureFrame(tab) {
 }
 
 function loadUrl(url, tab = activeTab(), options = {}) {
-  const usable = toUsableUrl(url);
+  let usable = toUsableUrl(url);
   if (!usable) {
     setStatus('Only http:// and https:// addresses can be opened.', 'blocked');
     return;
+  }
+  /* A search on an engine that refuses framing is re-run on one that loads,
+     rather than dead-ending on a card. */
+  let rescuedFrom = '';
+  if (settings.autoRescue && options.rescue !== false) {
+    const info = isLikelyBlocked(usable);
+    const rescue = info.blocked ? rescueSearchUrl(usable) : '';
+    if (rescue) {
+      rescuedFrom = info.label;
+      usable = rescue;
+    }
   }
   if (!tab) {
     tab = createTab({ activate: true });
@@ -920,7 +942,9 @@ function loadUrl(url, tab = activeTab(), options = {}) {
       setStatus('Still loading · ' + hostOf(usable) + ' — heavy pages take a while', 'busy');
     }
   }, 20000);
-  setStatus('Loading ' + hostOf(usable) + '…', 'busy');
+  setStatus(rescuedFrom
+    ? rescuedFrom + ' blocks embedding · same query opened on ' + SEARCH_ENGINES[DEFAULT_ENGINE].label + ' inside the app'
+    : 'Loading ' + hostOf(usable) + '…', rescuedFrom ? 'blocked' : 'busy');
   persistTabs();
 }
 
@@ -991,7 +1015,21 @@ function syncBlockedCard(tab) {
   const show = Boolean(blocked.blocked) && !tab.revealed;
   card.hidden = !show;
   if (show) {
+    const rescue = rescueSearchUrl(tab.url);
+    const query = searchQueryFrom(tab.url);
+    const rescueBtn = $('blockedRescue');
     $('blockedTitle').textContent = blocked.label + ' blocks embedding';
+    $('blockedText').innerHTML = query
+      ? '<code>' + escapeHtml(blocked.label) + '</code> sends an <code>X-Frame-Options</code> or <code>CSP frame-ancestors</code> rule on its results page, so no web page can display it. Run the same search on <strong>' + escapeHtml(SEARCH_ENGINES[DEFAULT_ENGINE].label) + '</strong> inside BrowseCraft, or open ' + escapeHtml(blocked.label) + ' in a real tab.'
+      : 'The page sent an <code>X-Frame-Options</code> or <code>CSP frame-ancestors</code> rule, which a normal web page cannot override. BrowseCraft will not fake a preview — open the real page in a browser tab.';
+    if (rescue) {
+      rescueBtn.hidden = false;
+      rescueBtn.textContent = 'Search “' + query.slice(0, 40) + '” on ' + SEARCH_ENGINES[DEFAULT_ENGINE].label;
+      rescueBtn.dataset.rescue = rescue;
+    } else {
+      rescueBtn.hidden = true;
+      rescueBtn.dataset.rescue = '';
+    }
     $('blockedHost').textContent = tab.url;
   }
   state.tabs.forEach((item) => {
@@ -1267,6 +1305,7 @@ function renderSettings() {
   $('engineSetting').value = settings.engine;
   $('settingNewTabSearch').checked = settings.newTabSearch;
   $('settingRestoreSession').checked = settings.restoreSession;
+  $('settingAutoRescue').checked = settings.autoRescue !== false;
   applyTheme();
   updateStorageNote();
 }
@@ -1320,7 +1359,7 @@ function buildEngineSelects() {
   const options = Object.values(SEARCH_ENGINES).map((engine) => {
     const option = document.createElement('option');
     option.value = engine.id;
-    option.textContent = engine.label;
+    option.textContent = engine.framable ? engine.label : engine.label + ' (opens outside)';
     return option;
   });
   [$('engine'), $('engineSetting')].forEach((select) => {
@@ -1554,6 +1593,14 @@ buildEngineSelects();
     saveSettings();
     setStatus('Session restore ' + (settings.restoreSession ? 'on' : 'off'));
   });
+  $('settingAutoRescue').addEventListener('change', (event) => {
+    settings.autoRescue = event.target.checked;
+    writeJSON(KEYS.settings, settings);
+    setStatus(settings.autoRescue
+      ? 'Searches that cannot load here will re-run on ' + SEARCH_ENGINES[DEFAULT_ENGINE].label
+      : 'Blocked searches will show the explanation card again');
+  });
+
   $('engineSetting').addEventListener('change', (event) => {
     settings.engine = event.target.value;
     saveSettings();
@@ -1633,6 +1680,13 @@ buildEngineSelects();
     const tab = activeTab();
     if (tab && tab.url) copyText(tab.url);
   });
+  $('blockedRescue').addEventListener('click', (event) => {
+    const target = event.currentTarget.dataset.rescue;
+    if (!target) return;
+    setStatus('Re-running this search on ' + SEARCH_ENGINES[DEFAULT_ENGINE].label + ' — it loads inside the app');
+    loadUrl(target);
+  });
+
   $('blockedShow').addEventListener('click', () => {
     const tab = activeTab();
     if (!tab) return;

@@ -10,10 +10,10 @@ BrowseCraft began as the single-page **SiteLoader** website viewer and was rebui
 |---|---|---|
 | Tabs | One pretend tab | Real tabs: create, close, switch, session restore, per-tab back/forward |
 | Address bar | Navigate or search | Omnibox with ranked suggestions (bookmarks, history, direct address, search), `!bang` engine overrides |
-| Search | Google only | Six engines, per-query bangs (`!w`, `!d`, `!gh`, `!yt`, `!b`) and a default chosen in settings |
+| Search | Google only | Six engines with per-query bangs (`!w`, `!d`, `!gh`, `!yt`, `!b`) and a default chosen in settings. Bing and Wikipedia render results inside the app; Google, DuckDuckGo, YouTube and GitHub refuse framing, so their queries are re-run on Bing instead of dead-ending |
 | Bookmarks | Add / remove | Add, rename, delete, filter, copy address, export and import |
 | History | Flat list, clear all | Grouped by day, searchable, visit counts, per-row delete, clear all |
-| Blocked sites | A static warning on the home page | Detection of known blockers, with an in-app "this site blocks embedding" card with Open in a new tab, Copy link and a per-host "hide this warning" |
+| Blocked sites | A static warning on the home page | Detection of known blockers. Searches on a non-embeddable engine are re-run where they work; other blocked pages get a card with Open in a new tab, Copy link and a per-host "hide this warning" |
 | Appearance | Dark only | Dark / light / system, persisted, with `prefers-reduced-motion` support |
 | Data | Two localStorage keys | Versioned keys, one-time migration from the old SiteLoader keys, JSON profile export/import |
 | Keyboard | Ctrl+L, Esc | Ctrl+L/K, Ctrl+T, Ctrl+W, Ctrl+Tab, Alt+←/→, Ctrl+D, Ctrl+H, Ctrl+Shift+O, Ctrl+Shift+B, `?` |
@@ -27,7 +27,7 @@ BrowseCraft began as the single-page **SiteLoader** website viewer and was rebui
 |---|---|
 | `index.html` | The whole app — layout, styles and UI logic (one page, no build step) |
 | `core.mjs` | DOM-free logic: address parsing, bangs, embed heuristics, bookmarks, history, omnibox ranking, profile import/export, legacy migration |
-| `tests/core.test.js` | 19 Node tests over `core.mjs` |
+| `tests/core.test.js` | 21 Node tests over `core.mjs` |
 | `sw.js` | Service worker: cache-first shell (the app plus the two shared suite scripts) with background refresh |
 | `manifest.webmanifest`, `icon.svg` | Installable-app metadata |
 
@@ -35,7 +35,15 @@ BrowseCraft began as the single-page **SiteLoader** website viewer and was rebui
 
 Each tab is a separate `<iframe>`. BrowseCraft therefore cannot read the pages you open — no titles from cross-origin sites (tab titles are hostnames), no DOM access, no ad blocking, no injected reader mode, no cookie or password handling. Tab titles are labelled honestly as hostnames rather than guessed.
 
-Because the frames are ordinary iframes, the browser's own security model applies: sites that send `X-Frame-Options: DENY/SAMEORIGIN` or a `CSP frame-ancestors` rule cannot be displayed. BrowseCraft keeps a heuristic list of the usual blockers (search engines, Google, YouTube, GitHub, Reddit, social networks, major shops) and, when you open one of those, replaces the blank frame with a card that says what happened and offers **Open in a new tab**, **Copy link** and **Hide this warning** (the frame will still be blank — that is the browser, not the app). The list can be wrong in both directions — a site may block a path that is not listed, and a listed site may allow some pages — which is why the card is an explanation, not a verdict, and why the frame can always be revealed.
+Because the frames are ordinary iframes, the browser's own security model applies: sites that send `X-Frame-Options: DENY/SAMEORIGIN` or a `CSP frame-ancestors` rule cannot be displayed, and no amount of page code can override that. This is why Google, DuckDuckGo, YouTube and GitHub search results never appear in an embedded frame.
+
+BrowseCraft handles that instead of apologising for it:
+
+- **Search always lands somewhere that works.** Bing and Wikipedia are marked framable, because their results pages really do render inside a frame. They are the default and the fallback.
+- **Queries aimed at a non-framable engine are re-run.** A search on Google, DuckDuckGo or YouTube is read for its query text and issued again on Bing inside the tab, with a status line saying so. The setting "Rescue searches that cannot load here" turns that off if you would rather see the explanation.
+- **Everything else gets an explanation.** For a blocked page that is not a search, the card says which rule the site sent and offers **Open in a new tab**, **Copy link** and a per-host **Hide this warning** (the frame will still be blank — that is the browser, not the app).
+
+The heuristic list can be wrong in both directions — a site may block a path that is not listed, and a listed site may allow some pages — which is why the card is an explanation, not a verdict, and why the frame can always be revealed.
 
 ## Privacy and data
 
