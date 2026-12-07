@@ -142,7 +142,8 @@
     .blocked-host { color: var(--muted-2); font-size: 10.5px; margin-top: 14px; word-break: break-all; }
 
     /* ---------- workspace ---------- */
-    .workspace { display: flex; flex: 1; min-height: 0; }
+    .workspace { display: flex; flex: 1; min-height: 0; position: relative; }
+    .rail-toggle, .rail-scrim { display: none; }
     .sidebar { width: 226px; flex: 0 0 226px; padding: 14px 10px; background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
     .side-label { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px 7px; color: var(--muted-2); text-transform: uppercase; font-size: 9px; font-weight: 800; letter-spacing: 1.1px; }
     .side-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 35px; padding: 0 9px; margin: 1px 0; color: var(--muted); background: transparent; border: 0; border-radius: 8px; text-align: left; font-size: 12px; }
@@ -298,10 +299,12 @@
       .top-actions { order: 3; margin-left: auto; }
       .omni { order: 4; flex: 1 0 100%; }
       .address-wrap { height: 38px; }
-      .sidebar { width: 54px; flex-basis: 54px; padding: 10px 5px; }
-      .side-label, .side-item .label, .side-item .count, .side-note, .side-separator, .side-add, .pin-row .remove { display: none; }
-      .side-item { justify-content: center; padding: 0; }
-      .pin-row { justify-content: center; }
+      .rail-toggle { display: inline-flex; order: 0; }
+      .rail-scrim { display: block; position: absolute; inset: 0; z-index: 34; border: 0; padding: 0; background: rgba(4, 6, 12, .55); opacity: 0; pointer-events: none; transition: opacity .18s ease; }
+      .app[data-rail="open"] .rail-scrim { opacity: 1; pointer-events: auto; }
+      .sidebar { position: absolute; inset: 0 auto 0 0; width: min(268px, 82vw); flex-basis: auto; padding: 14px 12px; z-index: 36; border-right: 1px solid var(--line-strong); box-shadow: var(--shadow); transform: translateX(-102%); transition: transform .2s ease; }
+      .app[data-rail="open"] .sidebar { transform: none; }
+      .side-note { display: none; }
       .start-view { padding: 28px 14px 24px; }
       .panel-view { padding: 20px 13px 30px; }
       .row-actions .icon-mini.optional { display: none; }
@@ -317,6 +320,9 @@
 <body>
 <div class="app">
   <header class="topbar">
+    <button class="icon-btn rail-toggle" id="railToggle" aria-label="Workspace menu" aria-expanded="false" title="Workspace menu" aria-controls="sidebar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
     <div class="brand" aria-label="BrowseCraft">
       <div class="logo" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21"/><path d="M11 4.6a6.4 6.4 0 0 1 0 12.8M4.6 11h12.8"/></svg>
@@ -377,7 +383,8 @@
   </div>
 
   <main class="workspace">
-    <aside class="sidebar">
+    <button class="rail-scrim" id="railScrim" aria-label="Close workspace menu" tabindex="-1"></button>
+    <aside class="sidebar" id="sidebar">
       <div class="side-label">Workspace</div>
       <button class="side-item" data-view="start" aria-current="page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg>
@@ -583,6 +590,7 @@
 import {
   SEARCH_ENGINES,
   DEFAULT_ENGINE,
+  toSearchUrl,
   searchQueryFrom,
   rescueSearchUrl,
   parseQuery,
@@ -1069,7 +1077,8 @@ function renderSuggestions(rows) {
     button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => {
       hideSuggestions();
-      go(row.url, row.type === 'search');
+      if (row.type === 'search') openSearch(row.engine, row.query, row.viaBang, true);
+      else go(row.url, false);
     });
     button.addEventListener('mouseenter', () => {
       state.omniIndex = index;
@@ -1094,6 +1103,28 @@ function updateSuggestions() {
   renderSuggestions(rows);
 }
 
+/* A bang names an engine on purpose. If that engine refuses framing, its
+   results belong in a real browser tab, not in a rescue card. */
+function openSearch(engine, query, viaBang, preferNewTab = false) {
+  const url = toSearchUrl(query, engine);
+  if (viaBang && !SEARCH_ENGINES[engine]?.framable) {
+    /* window.open with a noopener token always returns null, so open plainly
+       and drop the opener handle ourselves — same isolation, usable result. */
+    const opened = window.open(url, '_blank');
+    if (opened) opened.opener = null;
+    setStatus(opened
+      ? SEARCH_ENGINES[engine].label + ' refuses framing · results opened in a new browser tab'
+      : 'Your browser blocked the pop-up · opened ' + SEARCH_ENGINES[engine].label + ' in a frame instead');
+    if (opened) return;
+  }
+  if (preferNewTab || settings.newTabSearch) {
+    const tab = createTab({ url, activate: true });
+    loadUrl(url, tab);
+    return;
+  }
+  loadUrl(url);
+}
+
 function go(raw, preferNewTab = false) {
   const parsed = parseQuery(raw, { engine: settings.engine });
   if (parsed.kind === 'empty') {
@@ -1104,9 +1135,8 @@ function go(raw, preferNewTab = false) {
     setStatus(parsed.message, 'blocked');
     return;
   }
-  if (parsed.kind === 'search' && (preferNewTab || settings.newTabSearch)) {
-    const tab = createTab({ url: parsed.url, activate: true });
-    loadUrl(parsed.url, tab);
+  if (parsed.kind === 'search') {
+    openSearch(parsed.engine, parsed.query, parsed.viaBang, preferNewTab);
     return;
   }
   loadUrl(parsed.url);
@@ -1430,9 +1460,12 @@ function wireEvents() {
         event.preventDefault();
         const row = state.omniRows[state.omniIndex];
         hideSuggestions();
-        go(row.url, row.type === 'search');
+        if (row.type === 'search') openSearch(row.engine, row.query, row.viaBang, true);
+        else go(row.url, false);
         $('address').blur();
       }
+    } else if (event.key === 'Escape' && document.querySelector('.app').dataset.rail === 'open') {
+      railOpen(false);
     } else if (event.key === 'Escape') {
       hideSuggestions();
       const tab = activeTab();
@@ -1458,6 +1491,14 @@ buildEngineSelects();
     setStatus('Default search engine: ' + SEARCH_ENGINES[settings.engine].label);
     $('address').focus();
   });
+
+  const railOpen = (open) => {
+    const app = document.querySelector('.app');
+    app.dataset.rail = open ? 'open' : 'closed';
+    $('railToggle').setAttribute('aria-expanded', String(open));
+  };
+  $('railToggle').addEventListener('click', () => railOpen(document.querySelector('.app').dataset.rail !== 'open'));
+  $('railScrim').addEventListener('click', () => railOpen(false));
 
   $('backBtn').addEventListener('click', () => tabGo(-1));
   $('forwardBtn').addEventListener('click', () => tabGo(1));
@@ -1537,6 +1578,7 @@ buildEngineSelects();
         renderTabs();
         syncToolbar();
       }
+      railOpen(false);
       setView(node.dataset.view);
       if (node.dataset.view === 'start') setStatus('Start page');
       if (node.dataset.view === 'bookmarks') setStatus(bookmarks.length + ' bookmark' + (bookmarks.length === 1 ? '' : 's'));

@@ -10,14 +10,14 @@ BrowseCraft began as the single-page **SiteLoader** website viewer and was rebui
 |---|---|---|
 | Tabs | One pretend tab | Real tabs: create, close, switch, session restore, per-tab back/forward |
 | Address bar | Navigate or search | Omnibox with ranked suggestions (bookmarks, history, direct address, search), `!bang` engine overrides |
-| Search | Google only | Six engines with per-query bangs (`!w`, `!d`, `!gh`, `!yt`, `!b`) and a default chosen in settings. Bing and Wikipedia render results inside the app; Google, DuckDuckGo, YouTube and GitHub refuse framing, so their queries are re-run on Bing instead of dead-ending |
+| Search | Google only | Six engines with per-query bangs (`!w`, `!d`, `!gh`, `!yt`, `!b`) and a default chosen in settings. Bing and Wikipedia render results inside the app; Google, DuckDuckGo, YouTube and GitHub refuse framing, so a bang to one of those opens the results in a real browser tab — and a plain query quietly re-runs on Bing instead of dead-ending |
 | Bookmarks | Add / remove | Add, rename, delete, filter, copy address, export and import |
 | History | Flat list, clear all | Grouped by day, searchable, visit counts, per-row delete, clear all |
 | Blocked sites | A static warning on the home page | Detection of known blockers. Searches on a non-embeddable engine are re-run where they work; other blocked pages get a card with Open in a new tab, Copy link and a per-host "hide this warning" |
 | Appearance | Dark only | Dark / light / system, persisted, with `prefers-reduced-motion` support |
 | Data | Two localStorage keys | Versioned keys, one-time migration from the old SiteLoader keys, JSON profile export/import |
 | Keyboard | Ctrl+L, Esc | Ctrl+L/K, Ctrl+T, Ctrl+W, Ctrl+Tab, Alt+←/→, Ctrl+D, Ctrl+H, Ctrl+Shift+O, Ctrl+Shift+B, `?` |
-| Layout | Fixed sidebar | Focus mode, collapsible sidebar, two-row top bar on phones |
+| Layout | Fixed sidebar | Focus mode, collapsible sidebar, and on phones a two-row top bar with the workspace in a slide-in drawer so pages get the full width |
 | Offline | None | Service worker caches the app shell cache-first, so repeat visits paint in well under a second; installable manifest |
 | Tests | None | Pure core module covered by `node --test browsecraft/tests/*.test.js` |
 
